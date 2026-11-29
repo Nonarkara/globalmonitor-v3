@@ -3,12 +3,19 @@
  */
 import { getTheater, resolveTheater } from './theaters.mjs';
 
-export class GdeltRateLimit extends Error {
+export class GdeltUnavailable extends Error {
+    constructor(reason, retryAfter) {
+        super(`GDELT unavailable: ${reason}`);
+        this.reason = reason;
+        this.retryAfter = retryAfter;
+    }
+}
+
+export class GdeltRateLimit extends GdeltUnavailable {
     constructor(retryAfter) {
-        super('GDELT rate limited');
-        this.retryAfter = /^\d{1,9}$/.test(retryAfter ?? '')
+        super('provider-rate-limit', /^\d{1,9}$/.test(retryAfter ?? '')
             ? Math.max(1, Math.min(900, Number(retryAfter)))
-            : 60;
+            : 60);
     }
 }
 
@@ -40,6 +47,9 @@ export const fetchGdeltSentiment = async (theater = 'middleeast') => {
         // useCached's isUsable check (Array.isArray) passed on an empty array,
         // so a dead GDELT request got cached and served with status:'live'.
         // Throw instead so useCached can serve its real stale-fallback.
+        if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+            throw new GdeltUnavailable('provider-timeout', 60);
+        }
         console.error('GDELT error:', err.message);
         throw err;
     }
