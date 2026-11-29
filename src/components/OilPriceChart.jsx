@@ -3,7 +3,7 @@ import { TrendingUp, Droplets } from 'lucide-react';
 import { useLiveResource } from '../hooks/useLiveResource';
 import DataStatus from './DataStatus';
 
-const API_BASE = import.meta.env.DEV ? 'http://localhost:8802' : '';
+import { fetchBackendJson } from '../services/backendClient.js';
 
 const WAR_EVENTS = [
     { date: '2026-02-28', label: 'War starts', color: 'var(--red)' },
@@ -14,7 +14,7 @@ const WAR_EVENTS = [
 
 const OilPriceChart = () => {
     const fetcher = useCallback(() =>
-        fetch(`${API_BASE}/api/oil-prices`).then(r => r.json()), []);
+        fetchBackendJson('/api/oil-prices'), []);
 
     const { data, isLoading, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: 'oil-prices',
