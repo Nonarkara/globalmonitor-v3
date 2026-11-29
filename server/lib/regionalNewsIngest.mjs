@@ -140,12 +140,33 @@ const fetchBbcWorldFiltered = async (query) => {
     if (!res.ok) throw new Error(`BBC RSS ${res.status}`);
     const items = parseRssItems(await res.text(), 25, 'BBC')
         .map((item) => ({ ...item, title: decodeEntities(item.title), source: decodeEntities(item.source) }));
-    const tokens = String(query).split(/[^A-Za-z0-9]+/).filter((token) => token.length > 3);
+    const terms = topicTerms(query);
     const hit = items.filter((item) => {
         const title = item.title.toLowerCase();
-        return tokens.some((token) => title.includes(token.toLowerCase()));
+        return terms.some((term) => title.includes(term));
     });
     return hit.slice(0, 6);
+};
+
+/**
+ * Terms a BBC World headline must contain to count as on-topic. Generic words
+ * ("conflict", "border") matched any war story, so a Kenya–DR Congo item was
+ * served under "Myanmar". When the query names places or actors (quoted
+ * phrases, capitalised words), only those count. A query with no names at all
+ * (the world-conflict wire) is itself generic, so its generic words stand.
+ */
+export const topicTerms = (query) => {
+    const q = String(query);
+    const phrases = [...q.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    const bare = q.replace(/"[^"]+"/g, ' ').split(/\s+/)
+        .filter((t) => t && !t.startsWith('-'))
+        .map((t) => t.replace(/[^A-Za-z0-9]/g, ''))
+        .filter(Boolean);
+    const names = bare.filter((t) => /^[A-Z0-9]/.test(t) && !['OR', 'AND', 'NOT'].includes(t));
+    const terms = phrases.length || names.length
+        ? [...phrases, ...names]
+        : bare.filter((t) => t.length > 3);
+    return terms.map((t) => t.toLowerCase());
 };
 
 /**
