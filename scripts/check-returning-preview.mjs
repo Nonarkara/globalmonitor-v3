@@ -60,7 +60,10 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', route => route.request().method() === 'GET' ? route.continue() : route.abort());
+    await page.route('**/*', route => {
+        const request = route.request();
+        return request.method() === 'GET' && request.url().startsWith(base) ? route.continue() : route.abort();
+    });
     await page.goto(base);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.deepEqual(await page.evaluate(() => caches.keys()), [oldCache]);

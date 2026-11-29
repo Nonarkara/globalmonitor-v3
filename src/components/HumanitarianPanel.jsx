@@ -66,7 +66,7 @@ const HumanitarianPanel = ({ viewMode = 'middleeast' }) => {
         isUsable: (d) => d != null
     });
 
-    const { data: infraData } = useLiveResource(infraFetcher, {
+    const { data: infraData, isStale: infraIsStale } = useLiveResource(infraFetcher, {
         cacheKey: 'humanitarian-infra',
         intervalMs: 15 * 60 * 1000,
         isUsable: (d) => d != null
@@ -174,7 +174,8 @@ const HumanitarianPanel = ({ viewMode = 'middleeast' }) => {
                         color="var(--ink)"
                         sub={displacedCount == null ? 'no UNHCR rows' : `${unhcrLabel}${humanIsStale ? ' · stale' : ''}`}
                     />
-                    <KPI icon={Building2} label="Facilities" value={damagedCount != null ? damagedCount : '—'} color="var(--red)" sub="damaged" />
+                    <KPI icon={Building2} label="Facilities" value={damagedCount != null ? damagedCount : '—'} color="var(--red)"
+                        sub={damagedCount == null ? 'no reading' : infraIsStale ? 'damaged · stale' : 'damaged'} />
                 </div>
 
                 {/* Cumulative fatalities sparkline — never drawn from a demo set */}

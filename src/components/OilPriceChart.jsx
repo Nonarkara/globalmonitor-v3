@@ -16,7 +16,7 @@ const OilPriceChart = () => {
     const fetcher = useCallback(() =>
         fetchBackendJson('/api/oil-prices'), []);
 
-    const { data, isLoading, error, retryCount, refresh } = useLiveResource(fetcher, {
+    const { data, isLoading, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: 'oil-prices',
         intervalMs: 30 * 60 * 1000,
         isUsable: (d) => d?.brent?.length > 0
@@ -68,7 +68,7 @@ const OilPriceChart = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Droplets size={12} style={{ color: 'var(--red)' }} />
                     <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>
-                        Brent Crude
+                        Brent Crude{isStale ? ' · stale' : ''}
                     </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
