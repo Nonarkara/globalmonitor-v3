@@ -23,11 +23,11 @@ const root = path.resolve('dist');
 const server = createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     const entry = pathname === '/' || pathname === '/index.html';
-    if (pathname === '/api/markets' || pathname === '/api/health') {
+    if (['/api/markets', '/api/health', '/api/sentiment'].includes(pathname)) {
         if (disconnected) return res.destroy();
-        const payload = pathname === '/api/health' ? { ok: true } : [
-            { symbol: 'BTC', name: 'Fixture', price: 123, changePerc: '0.00%' }
-        ];
+        const payload = pathname === '/api/health' ? { ok: true } : pathname === '/api/sentiment'
+            ? { timeline: [1, 2, 3].map((tone, i) => ({ tone, date: `2026-11-${26 + i}` })) }
+            : [{ symbol: 'BTC', name: 'Fixture', price: 123, changePerc: '0.00%' }];
         res.writeHead(200, { 'Content-Type': 'application/json', 'X-Tech-Status': 'live',
             'X-Tech-Updated-At': marketTime, 'X-Tech-Source': 'offline-test' }).end(JSON.stringify(payload));
         return;
@@ -80,12 +80,15 @@ try {
     await page.reload();
     await page.locator('.maplibregl-canvas').waitFor();
     assert.equal(await page.getByText('Previous shell fixture').count(), 0);
-    await page.evaluate(() => Promise.all(['/api/markets', '/api/health'].map(pathname =>
+    await page.evaluate(() => Promise.all(['/api/markets', '/api/health', '/api/sentiment?theater=middleeast'].map(pathname =>
         fetch(pathname).then(response => response.json()))));
     disconnected = true;
     await page.getByRole('button', { name: 'Intel', exact: true }).click();
     const market = page.locator('.bottom-card').filter({ hasText: 'MARKET RADAR' });
+    const sentiment = page.locator('.bottom-card').filter({ hasText: 'Media Sentiment' });
     await market.getByText('STALE', { exact: true }).waitFor({ timeout: 10000 });
+    await sentiment.locator('svg circle').waitFor({ timeout: 10000 });
+    await sentiment.getByText(/GDELT tone.*stale/i).waitFor({ timeout: 5000 });
     const offline = await page.evaluate(async () => {
         const health = await fetch('/api/health');
         const market = await fetch('/api/markets');
@@ -97,9 +100,11 @@ try {
     await page.reload();
     await page.getByRole('button', { name: 'Intel', exact: true }).click();
     await market.getByText('LIVE', { exact: true }).waitFor();
+    await sentiment.getByText(/^7-day GDELT tone$/).waitFor();
     assert.deepEqual(errors, []);
     console.log('Returning browser: new shell after normal reload, new worker active, old app cache removed, unrelated cache preserved.');
     console.log('Offline Market Radar: STALE with original date; health 503. Reconnected reload: LIVE.');
+    console.log('Offline populated sentiment chart stays drawn and qualified as stale; label clears on reconnect.');
 } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));
