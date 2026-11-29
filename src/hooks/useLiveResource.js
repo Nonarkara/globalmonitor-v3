@@ -70,9 +70,10 @@ const NON_LIVE_SOURCE = /sample|fallback|curated|mock|demo|unconfigured|no_[a-z_
 const resolveSource = (result, responseMeta) =>
     responseMeta?.source || result?.meta?.source || result?.source || null;
 const resolveStatus = (result, responseMeta) => {
-    if (responseMeta?.status) return responseMeta.status;
+    if (responseMeta?.status && responseMeta.status !== 'unknown') return responseMeta.status;
     const source = resolveSource(result, responseMeta);
-    return source && NON_LIVE_SOURCE.test(String(source)) ? 'sample' : 'live';
+    if (source && NON_LIVE_SOURCE.test(String(source))) return 'sample';
+    return responseMeta?.status || 'live';
 };
 
 export const useLiveResource = (fetcher, {
@@ -145,14 +146,16 @@ export const useLiveResource = (fetcher, {
                 const stampedAt = new Date().toISOString();
                 const nextSource = resolveSource(result, responseMeta);
                 const nextStatus = resolveStatus(result, responseMeta);
+                const offline = responseMeta?.cache === 'offline';
+                const updatedAt = responseMeta?.updatedAt || (offline ? null : stampedAt);
                 setData(result);
-                setLastUpdated(responseMeta?.updatedAt || stampedAt);
-                setIsStale(nextStatus === 'stale');
+                setLastUpdated(updatedAt);
+                setIsStale(offline || nextStatus === 'stale');
                 setSource(nextSource);
                 setStatus(nextStatus);
                 setError(null);
                 setRetryCount(0);
-                writeCachedState(cacheKey, result, responseMeta?.updatedAt || stampedAt, nextSource, nextStatus);
+                writeCachedState(cacheKey, result, updatedAt, nextSource, nextStatus);
 
                 // Success — break out of retry loop
                 setIsLoading(false);
