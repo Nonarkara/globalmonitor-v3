@@ -18,10 +18,15 @@ jobs:
         with:
           # wrangler 4.168 requires Node >= 22.12.
           node-version: 22
-      - run: npm ci || npm install
-      - run: npx vite build
+      - name: Install locked dependencies
+        run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - name: Build and verify the upload artifact
+        run: npm run build
         env:
           VITE_API_BASE_URL: ""
+      - run: npm audit --audit-level=moderate
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
