@@ -72,7 +72,7 @@ All keys are optional. Template: [`.env.example`](../.env.example). Obtain them 
 | `AISSTREAM_API_KEY` | yes | Live AIS WebSocket on the **local** Node API only |
 | `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | yes | Authenticated OpenSky |
 | `AVIATIONSTACK_API_KEY`, `AVIATION_EDGE_KEY` | yes | Quota-limited flight supplements, cached server-side |
-| `ACLED_API_KEY` / `ACLED_EMAIL` | yes | Direct ACLED pulls (both required); without them, theaters serve demo/fallback events |
+| `ACLED_EMAIL` / `ACLED_PASSWORD` | yes | Direct ACLED pulls (both required); without them, theaters serve demo/fallback events |
 | `EIA_API_KEY`, `FIRMS_MAP_KEY` | yes | Direct provider pulls (public or snapshot fallbacks exist) |
 | `GM_SUPABASE_*`, `GOOGLE_SHEETS_*` | yes | Optional recording — not required to render the map |
 | `VESSELFINDER_FLEET_KEY` | no | Pages fleet overlay. Bind it in the Cloudflare dashboard if you have a VesselFinder fleet subscription; it is not templated in `.env.example` |

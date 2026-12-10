@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 delete process.env.FIRMS_MAP_KEY;
-delete process.env.ACLED_API_KEY;
+delete process.env.ACLED_PASSWORD;
 delete process.env.ACLED_EMAIL;
 
 const { statusForPayload, describeSource, useCached } = await import('../functions/_lib/cache.mjs');
