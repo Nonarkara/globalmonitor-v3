@@ -48,13 +48,13 @@
     "source-map-js": "1.2.2",
     "zod": "4.6.7",
     "eslint": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.12"
     },
     "@eslint/config-array": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.12"
     },
     "@eslint/eslintrc": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.12"
     }
   }
 }
