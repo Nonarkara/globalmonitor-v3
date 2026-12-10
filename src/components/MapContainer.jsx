@@ -22,6 +22,8 @@ import { fetchRainviewerTiles } from '../services/rainviewer.js';
 import { fetchAcledEvents } from '../services/acled.js';
 import { fetchFloodOps } from '../services/flood.js';
 import { useLiveResource } from '../hooks/useLiveResource';
+import { fetchOutages } from '../services/outages';
+import { outagesByCountry } from '../utils/outagesByCountry';
 import { EO_TILE_LAYERS, getEoLayerById } from '../services/eoTiles';
 import { getRegion } from '../data/regions.js';
 import { setFlightCount } from '../services/flightCountBus.js';
@@ -605,6 +607,7 @@ const MapContainer = ({
         const feature = event.features?.find(
             (f) => f.layer?.id === 'flights-icons' || f.layer?.id === 'vessels-icons'
                 || f.layer?.id === 'flood-stations-alert' || f.layer?.id === 'flood-stations-all'
+                || f.layer?.id === 'outages-ring'
         );
         if (feature) {
             const [longitude, latitude] = feature.geometry?.coordinates || [];
@@ -654,6 +657,14 @@ const MapContainer = ({
         intervalMs: 10 * 60 * 1000,
         isUsable: hasFeatureData
     });
+    const outagesResource = useLiveResource(useCallback(() => fetchOutages(), []), {
+        cacheKey: 'map:outages',
+        enabled: activeLayers.includes('outages'),
+        intervalMs: 30 * 60 * 1000,
+        isUsable: (d) => Array.isArray(d?.features)
+    });
+    const outagePoints = useMemo(() => outagesByCountry(outagesResource.data), [outagesResource.data]);
+    const outagesMeta = outagesResource.data?.meta;
     const infraResource = useLiveResource(useCallback(() => fetchInfrastructure(), []), {
         cacheKey: 'map:infrastructure',
         enabled: activeLayers.includes('infrastructure'),
@@ -774,7 +785,7 @@ const MapContainer = ({
         : acledCount > 0 ? acledCount + ' events · DEMO — not ACLED'
             : acledResource.isLoading ? 'Loading events…' : 'Events: no data';
     const legendVisible = flightsLayerActive || vesselsLayerActive
-        || activeLayers.includes('firms') || activeLayers.includes('conflicts');
+        || activeLayers.includes('firms') || activeLayers.includes('conflicts') || activeLayers.includes('outages');
 
     useEffect(() => {
         setFlightCount(flightCount);
@@ -849,7 +860,7 @@ const MapContainer = ({
                 onLoad={handleMapLoad}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
-                interactiveLayerIds={['flights-icons', 'vessels-icons', 'flood-stations-alert', 'flood-stations-all']}
+                interactiveLayerIds={['flights-icons', 'vessels-icons', 'flood-stations-alert', 'flood-stations-all', 'outages-ring']}
                 style={{ width: '100%', height: '100%' }}
                 attributionControl={false}
                 mapStyle={MAP_STYLES[mapStyle] || MAP_STYLES.dark}
@@ -1340,6 +1351,47 @@ const MapContainer = ({
                 )}
 
                 {/* Vessel path vectors — heading look-ahead, drawn under the position dots */}
+                {activeLayers.includes('outages') && outagePoints.features.length > 0 && (
+                    <Source id="outages" type="geojson" data={outagePoints}>
+                        <Layer
+                            id="outages-ring"
+                            type="circle"
+                            paint={{
+                                'circle-radius': ['interpolate', ['linear'], ['get', 'count'], 1, 9, 6, 15],
+                                'circle-color': 'rgba(0,0,0,0)',
+                                'circle-stroke-width': 1.5,
+                                'circle-stroke-color': ['case', ['get', 'deliberate'], '#a23a26', '#5c5650'],
+                                'circle-stroke-opacity': ['case', ['get', 'ongoing'], 0.95, 0.6],
+                            }}
+                        />
+                        <Layer
+                            id="outages-core"
+                            type="circle"
+                            paint={{
+                                'circle-radius': ['interpolate', ['linear'], ['get', 'count'], 1, 4, 6, 7],
+                                'circle-color': ['case', ['get', 'deliberate'], '#a23a26', '#5c5650'],
+                                'circle-opacity': ['case', ['get', 'ongoing'], 0.95, 0],
+                            }}
+                        />
+                        <Layer
+                            id="outages-count"
+                            type="symbol"
+                            filter={['>', ['get', 'count'], 1]}
+                            layout={{
+                                'text-field': ['concat', '×', ['to-string', ['get', 'count']]],
+                                'text-size': 10,
+                                'text-offset': [1.4, -1.1],
+                                'text-allow-overlap': true,
+                            }}
+                            paint={{
+                                'text-color': ['case', ['get', 'deliberate'], '#a23a26', '#5c5650'],
+                                'text-halo-color': 'rgba(255,255,255,0.85)',
+                                'text-halo-width': 1,
+                            }}
+                        />
+                    </Source>
+                )}
+
                 {vesselsLayerActive && vesselPaths?.features?.length > 0 && (
                     <Source id="vessel-paths" type="geojson" data={vesselPaths}>
                         <Layer
@@ -1540,6 +1592,30 @@ const MapContainer = ({
                     >
                         {(() => {
                             const p = hoverInfo.feature.properties || {};
+                            const layerId = hoverInfo.feature.layer?.id;
+                            if (layerId === 'outages-ring') {
+                                const day = (d) => (d ? String(d).slice(0, 10) : '');
+                                return (
+                                    <div className="traffic-tooltip-content">
+                                        <div className="traffic-tooltip-header" style={{ color: p.deliberate ? '#a23a26' : undefined }}>
+                                            {p.country} · internet {p.ongoing ? 'outage, ongoing' : 'outage'}
+                                        </div>
+                                        <div className="traffic-tooltip-row"><span>Cause</span><span>{p.cause}{p.scope ? ` · ${String(p.scope).toLowerCase()}` : ''}</span></div>
+                                        <div className="traffic-tooltip-row"><span>When</span><span>{p.ongoing ? `since ${day(p.startDate)}` : `${day(p.startDate)} → ${day(p.endDate)}`}</span></div>
+                                        {p.description && (
+                                            <div className="traffic-tooltip-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+                                                <span>{p.description}</span>
+                                            </div>
+                                        )}
+                                        {p.networks && <div className="traffic-tooltip-row"><span>Networks</span><span>{p.networks}</span></div>}
+                                        {Number(p.count) > 1 && <div className="traffic-tooltip-row"><span>Past 28 days</span><span>{p.count} outages</span></div>}
+                                        <div className="traffic-tooltip-row">
+                                            <span>Source</span>
+                                            <span>Cloudflare Radar{p.placedBy === 'description' ? ' · placed from its description' : ''}</span>
+                                        </div>
+                                    </div>
+                                );
+                            }
                             const isFloodGauge = String(hoverInfo.feature.layer?.id || '').startsWith('flood-stations');
                             if (isFloodGauge) {
                                 return (
@@ -1783,6 +1859,17 @@ const MapContainer = ({
                     <div className="map-legend-item">
                         <span className="map-legend-line" style={{ background: acledLive ? '#191712' : 'var(--red)' }} />
                         <span style={{ fontVariantNumeric: 'tabular-nums', color: acledLive ? undefined : 'var(--red)' }}>{acledSourceLabel}</span>
+                    </div>
+                )}
+                {activeLayers.includes('outages') && (
+                    <div className="map-legend-item">
+                        <span className="map-legend-line" style={{ background: '#a23a26' }} />
+                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {outagesMeta?.source === 'cloudflare-radar'
+                                ? `${outagesMeta.count} internet outages · 28 days · ${outagesMeta.ongoing} ongoing · Cloudflare Radar`
+                                : outagesMeta?.source === 'no_radar_key' ? 'Internet outages: Cloudflare Radar token not set'
+                                    : outagesResource.isLoading ? 'Loading outages…' : 'Internet outages: no data'}
+                        </span>
                     </div>
                 )}
             </details>

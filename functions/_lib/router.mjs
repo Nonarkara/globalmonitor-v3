@@ -42,6 +42,7 @@ import {
 } from '../../server/lib/supabase.mjs';
 import { THEATERS } from '../../server/lib/theaters.mjs';
 import { getSharedCache, recordHealth, useCached, getCacheEntries, getLoaderHealth } from './cache.mjs';
+import { fetchRadarOutages } from '../../server/lib/radarOutages.mjs';
 import { fetchVesselsPayload } from './vessels.mjs';
 import { jsonResponse, optionsResponse } from './response.mjs';
 
@@ -284,6 +285,19 @@ export async function handleApiRequest(request, env, next) {
                 () => fetchUsgsQuakes(theater),
                 (p) => p?.summary != null
             );
+            return jsonResponse(result.payload, 200, result.meta);
+        }
+
+        if (url.pathname === '/api/outages') {
+            // Radar annotations are confirmed by analysts over hours, not seconds;
+            // 30 minutes keeps a new outage visible the same morning.
+            const result = await useCached(
+                'outages',
+                30 * 60 * 1000,
+                () => fetchRadarOutages(),
+                (p) => Array.isArray(p?.features)
+            );
+            recordHealth('outages', result.payload?.meta?.source === 'cloudflare-radar', result.payload?.meta?.note || null, result.payload?.meta?.source);
             return jsonResponse(result.payload, 200, result.meta);
         }
 
