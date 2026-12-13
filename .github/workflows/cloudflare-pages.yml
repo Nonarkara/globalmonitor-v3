@@ -26,4 +26,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Pinned: the action otherwise runs the repo's wrangler, which the
+          # zod override in package.json breaks (z.ostring is not a function).
+          wranglerVersion: "4.170.0"
           command: pages deploy dist --project-name=globalmonitor --branch=main
