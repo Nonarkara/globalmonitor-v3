@@ -140,12 +140,53 @@ const fetchBbcWorldFiltered = async (query) => {
     if (!res.ok) throw new Error(`BBC RSS ${res.status}`);
     const items = parseRssItems(await res.text(), 25, 'BBC')
         .map((item) => ({ ...item, title: decodeEntities(item.title), source: decodeEntities(item.source) }));
-    const tokens = String(query).split(/[^A-Za-z0-9]+/).filter((token) => token.length > 3);
-    const hit = items.filter((item) => {
-        const title = item.title.toLowerCase();
-        return tokens.some((token) => title.includes(token.toLowerCase()));
-    });
+    const match = topicMatcher(query);
+    const hit = items.filter((item) => match(item.title));
     return hit.slice(0, 6);
+};
+
+/**
+ * Terms a BBC World headline must contain to count as on-topic. Generic words
+ * ("conflict", "border") matched any war story, so a Kenya–DR Congo item was
+ * served under "Myanmar". When the query names places or actors (quoted
+ * phrases, runs of capitalised words such as "Chiang Mai"), only those names
+ * count. A query with no names at all (the world-conflict wire) is itself
+ * generic, so its generic words stand.
+ */
+const OPERATORS = new Set(['OR', 'AND', 'NOT']);
+export const topicTerms = (query) => {
+    const q = String(query);
+    const phrases = [...q.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    const words = q.replace(/"[^"]+"/g, ' | ').split(/\s+/)
+        .filter((t) => t && !t.startsWith('-'))
+        .map((t) => (t === '|' ? t : t.replace(/[^A-Za-z0-9.]/g, '')))
+        .filter(Boolean);
+    const names = [];
+    let run = [];
+    const flush = () => { if (run.length) names.push(run.join(' ')); run = []; };
+    for (const w of words) {
+        const isName = /^[A-Z0-9]/.test(w) && !OPERATORS.has(w);
+        // "Belt and Road": a lowercase "and"/"of" between two names joins them
+        // codes like PM2.5 or M23 stand alone rather than extending a place name
+        if (isName && /[0-9.]/.test(w)) { flush(); names.push(w); }
+        else if (isName) run.push(w);
+        else if (run.length && /^(and|of)$/.test(w)) run.push(w);
+        else flush();
+    }
+    flush();
+    const cleaned = names.map((n) => n.replace(/\s+(and|of)$/, ''));
+    const terms = phrases.length || cleaned.length
+        ? [...phrases, ...cleaned]
+        : words.filter((t) => t !== '|' && t.length > 3);
+    return terms.map((t) => t.toLowerCase());
+};
+
+// Whole-word match: "EV" must not hit "Severe", "Hun Manet" not "hundreds".
+// A trailing possessive or plural is allowed ("Myanmar's", "Houthis").
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const topicMatcher = (query) => {
+    const res = topicTerms(query).map((t) => new RegExp(`(^|[^a-z0-9])${escapeRe(t)}('s|s)?($|[^a-z0-9])`, 'i'));
+    return (title) => res.some((re) => re.test(String(title)));
 };
 
 /**
