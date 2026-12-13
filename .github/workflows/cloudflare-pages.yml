@@ -22,11 +22,10 @@ jobs:
         env:
           VITE_API_BASE_URL: ""
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Pinned: the action otherwise runs the repo's wrangler, which the
-          # zod override in package.json breaks (z.ostring is not a function).
-          wranglerVersion: "4.170.0"
-          command: pages deploy dist --project-name=globalmonitor --branch=main
+        # npx fetches wrangler into its own cache. The action installs it inside
+        # the repo, where the zod override in package.json breaks it
+        # (z.ostring is not a function).
+        run: npx --yes wrangler@4.170.0 pages deploy dist --project-name=globalmonitor --branch=main --commit-hash=${{ github.sha }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
