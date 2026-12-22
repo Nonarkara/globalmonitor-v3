@@ -20,7 +20,7 @@ import { computeEscalation } from './lib/escalation.mjs';
 import { computeStrikeStats } from './lib/strikeStats.mjs';
 import { fetchHumanitarianPayload } from './lib/humanitarian.mjs';
 import { computeInfrastructureStatus } from './lib/infrastructure.mjs';
-import { fetchGdeltSentiment, GdeltRateLimit } from './lib/gdelt.mjs';
+import { fetchGdeltSentiment, GdeltUnavailable } from './lib/gdelt.mjs';
 import { fetchFlightsPayload } from './lib/flights.mjs';
 import { computeFrontStatus } from './lib/frontStatus.mjs';
 import { fetchNgaWarnings } from './lib/ngaWarnings.mjs';
@@ -429,12 +429,13 @@ const server = http.createServer(async (request, response) => {
                 () => fetchGdeltSentiment(theater),
                 (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
             ).catch(error => {
-                if (!(error instanceof GdeltRateLimit)) throw error;
-                return { rateLimit: error.retryAfter };
+                if (!(error instanceof GdeltUnavailable)) throw error;
+                return { unavailable: error };
             });
-            if (result.rateLimit) {
-                json(response, 503, { error: 'GDELT temporarily unavailable', retry_after: result.rateLimit },
-                    { status: 'unavailable', source: 'gdelt', retryAfter: result.rateLimit });
+            if (result.unavailable) {
+                const { reason, retryAfter } = result.unavailable;
+                json(response, 503, { error: 'GDELT temporarily unavailable', reason, retry_after: retryAfter },
+                    { status: 'unavailable', source: 'gdelt', retryAfter });
                 return;
             }
             if (result.meta.cache !== 'hit') {
