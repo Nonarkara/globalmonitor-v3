@@ -13,7 +13,7 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
     const fetcher = useCallback(() =>
         fetchBackendJson('/api/sentiment', { theater: viewMode }), [viewMode]);
 
-    const { data, isLoading, isRefreshing, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
+    const { data, isLoading, isRefreshing, isStale, isSample, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: `gdelt-sentiment:${viewMode}`,
         intervalMs: 30 * 60 * 1000,
         isUsable: (d) => d?.timeline?.length >= 3
@@ -126,7 +126,9 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
             </svg>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-                <span style={{ fontSize: '0.45rem', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>7-day GDELT tone</span>
+                <span style={{ fontSize: '0.45rem', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
+                    {isSample ? '7-day tone · sample' : '7-day GDELT tone'}{isStale ? ' · stale' : ''}
+                </span>
                 <span style={{ fontSize: '0.45rem', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>avg: {avg.toFixed(1)}</span>
             </div>
         </div>
