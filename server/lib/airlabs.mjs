@@ -3,9 +3,10 @@
  * and country flag to live aircraft, keyed by ICAO hex.
  *
  * The free tier is capped at ~1000 requests/MONTH, so this is a sparse, long-
- * cached enrichment layer (NOT a polling source). Each theater self-refreshes at
- * most once every 3h (~720 calls/month across 3 theaters), decoupled from the
- * 35s flight cache: flight payloads enrich from whatever snapshot exists.
+ * cached enrichment layer (NOT a polling source). Each theater attempts at
+ * most one refresh every 6h per process, including failed and empty responses.
+ * Across four theaters this leaves headroom on one continuously running process
+ * (496 attempts in 31 days). This is not a shared provider/account limit.
  *
  * Requires env: AIRLABS_API_KEY (airlabs.co).
  */
@@ -19,8 +20,9 @@ const THEATER_BBOX = Object.fromEntries(
     Object.entries(THEATERS).map(([id, t]) => [id, t.airlabsBbox])
 );
 
-const TTL_MS = 3 * 60 * 60 * 1000; // 3h — well under the monthly cap
-const cache = new Map();           // theater -> { byHex:Map, fetchedAt:number }
+const ATTEMPT_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const cache = new Map();           // theater -> last nonempty map
+const lastAttempt = new Map();     // theater -> successful or unsuccessful attempt time
 const inflight = new Map();        // theater -> Promise (dedupe concurrent refresh)
 
 export const isAirlabsEnabled = () => Boolean(process.env.AIRLABS_API_KEY);
@@ -48,7 +50,7 @@ const refresh = async (theater) => {
                 status: f.status || null,
             });
         }
-        if (byHex.size) cache.set(theater, { byHex, fetchedAt: Date.now() });
+        if (byHex.size) cache.set(theater, byHex);
     } catch {
         /* keep last snapshot on error */
     }
@@ -56,18 +58,19 @@ const refresh = async (theater) => {
 
 /**
  * Return the current hex→enrichment map for a theater, kicking off a background
- * refresh when the snapshot is missing or older than the TTL. Non-blocking: the
- * caller enriches with whatever exists now (empty on the very first call).
+ * refresh when the attempt cooldown permits it. Non-blocking: the caller
+ * enriches with whatever exists now (empty on the very first call).
  */
 export const getAirlabsEnrichment = (theater) => {
     if (!isAirlabsEnabled()) return null;
-    const t = THEATER_BBOX[theater] ? theater : 'global';
-    const entry = cache.get(t);
-    const stale = !entry || Date.now() - entry.fetchedAt > TTL_MS;
-    if (stale && !inflight.has(t)) {
+    const t = Object.hasOwn(THEATER_BBOX, theater) ? theater : 'global';
+    const now = Date.now();
+    const previous = lastAttempt.get(t);
+    if ((previous === undefined || now - previous >= ATTEMPT_INTERVAL_MS) && !inflight.has(t)) {
+        lastAttempt.set(t, now);
         inflight.set(t, refresh(t).finally(() => inflight.delete(t)));
     }
-    return entry?.byHex || null;
+    return cache.get(t) || null;
 };
 
 /** Mutating enrichment of a flight FeatureCollection in place. Returns count. */
