@@ -16,6 +16,7 @@ const getFeatureId = (feature, idKey) => {
 
 // Flights carry `velocity` in m/s; vessels carry `speed` in knots. Normalize to m/s.
 const speedMps = (props) => {
+    if (props?.stale) return 0; // a last-known fix stays where it was heard
     if (Number.isFinite(props?.velocity)) return props.velocity;
     if (Number.isFinite(props?.speed)) return props.speed * 0.514444;
     return 0;

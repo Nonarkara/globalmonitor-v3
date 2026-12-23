@@ -79,6 +79,7 @@ const toFeature = (mmsi, v) => {
             shipType: v.shipType ?? 0,
             category: mapShipTypeCategory(v.shipType),
             source: 'aisstream.io',
+            timestamp: v.observedAt ?? null,
         },
     };
 };
@@ -198,6 +199,7 @@ export async function fetchAisSnapshot(apiKey, {
                         speed: pr.Sog || 0,
                         name: existing.name || meta.ShipName?.trim() || mmsi,
                         shipType: existing.shipType || 0,
+                        observedAt: new Date().toISOString(),
                     });
                 } else if (messageType === 'ShipStaticData') {
                     const sd = msg.Message?.ShipStaticData || {};

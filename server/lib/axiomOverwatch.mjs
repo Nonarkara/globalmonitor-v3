@@ -7,7 +7,7 @@
  */
 const API_BASE = 'https://www.axiomoverwatch.io/api/v1/positions/latest';
 
-const GLOBAL_BBOX = { west: -180, south: -90, east: 180, north: 90 };
+const GLOBAL_BBOX = [-180, -90, 180, 90];
 
 /** Map Axiom vessel_type strings to map layer categories. */
 export function mapAxiomVesselCategory(vesselType) {
@@ -56,19 +56,26 @@ function axiomFeatureToGeoJson(feature) {
     };
 }
 
-/** Fetch global vessel positions via REST — works on Cloudflare Pages (no WebSocket). */
-export async function fetchAxiomGlobalSnapshot({ timeoutMs = 45_000 } = {}) {
+/**
+ * Fetch vessel positions via REST — works on Cloudflare Pages (no WebSocket).
+ * Pass a theater box ([west, south, east, north]): the whole planet is ~28 MB.
+ */
+export async function fetchAxiomGlobalSnapshot({ timeoutMs = 45_000, bbox = GLOBAL_BBOX } = {}) {
+    const [west, south, east, north] = bbox;
     const params = new URLSearchParams({
-        west: String(GLOBAL_BBOX.west),
-        south: String(GLOBAL_BBOX.south),
-        east: String(GLOBAL_BBOX.east),
-        north: String(GLOBAL_BBOX.north),
+        west: String(west),
+        south: String(south),
+        east: String(east),
+        north: String(north),
     });
 
     try {
         const resp = await fetch(`${API_BASE}?${params}`, {
             signal: AbortSignal.timeout(timeoutMs),
             headers: { Accept: 'application/json' },
+            // Worker memory is per isolate; the edge cache is what keeps every visitor
+            // from being a fresh pull against Axiom's 1,000/day limit. Never cache errors.
+            cf: { cacheTtlByStatus: { '200-299': 300, '300-599': -1 }, cacheEverything: true },
         });
 
         if (!resp.ok) {

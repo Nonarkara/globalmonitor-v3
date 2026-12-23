@@ -1,6 +1,12 @@
 const DAY = 24 * 60 * 60 * 1000;
 
 export function trafficArchive(kind, meta, now) {
+    // A feed can answer today with ships last heard months ago: judge the ships, not the fetch.
+    const heard = kind === 'vessel' && meta?.newestObservedAt ? Date.parse(meta.newestObservedAt) : NaN;
+    if (now - heard >= DAY) {
+        const what = meta.staticSnapshot ? 'Archived snapshot ·' : 'Last ship heard';
+        return { hidden: true, label: `${what} ${new Date(heard).toISOString().slice(0, 10)} · not shown` };
+    }
     const snapshot = kind === 'aircraft'
         ? /snapshot/i.test(meta?.source ?? '')
         : meta?.aisSource === 'static-snapshot' || (!meta?.aisSource && meta?.staticSnapshot === true);

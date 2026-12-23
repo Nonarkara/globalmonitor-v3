@@ -55,7 +55,7 @@ const Sidebar = ({
             title: 'Mobility',
             layers: [
                 { id: 'flights', title: 'Aircraft', desc: 'Live aircraft positions', icon: <Plane size={18} /> },
-                { id: 'vessels', title: 'Ships', desc: 'Live ship positions', icon: <Ship size={18} /> },
+                { id: 'vessels', title: 'Ships', desc: 'Last-heard ship positions', icon: <Ship size={18} /> },
             ],
         },
         {

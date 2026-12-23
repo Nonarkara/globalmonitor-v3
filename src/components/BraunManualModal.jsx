@@ -109,7 +109,7 @@ const BraunManualModal = ({ isOpen, onClose, theaters = 'Middle East, Indo-Pacif
                         <div style={{ marginBottom: '25px' }}>
                             <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px', textTransform: 'uppercase' }}>2.2 Live Traffic</div>
                             <div style={{ fontSize: '14px', lineHeight: 1.5, color: '#333' }}>
-                                Flights and vessels are tracked in real-time. Zoom in to view individual object icons and movement vectors.
+                                Flights and vessels are shown where they were last heard. Faint ships were last heard more than 6 hours ago. Zoom in to view individual object icons and movement vectors.
                             </div>
                         </div>
 
