@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { mapShipTypeCategory } from './shipTypes.mjs';
 import { getFleetFeatures, getVesselFinderConfig, startVesselFinderRefresh } from './vesselFinder.mjs';
 import { THEATERS } from './theaters.mjs';
+import { summarizeObservations } from './vesselAge.mjs';
 
 export { startVesselFinderRefresh, mapShipTypeCategory };
 const require = createRequire(import.meta.url);
@@ -78,11 +79,14 @@ export function getVesselsGeoJsonForTheater(theater) {
         return lon >= minLon && lon <= maxLon && lat >= minLat && lat <= maxLat;
     });
 
+    const observed = summarizeObservations(filtered);
     return {
         ...base,
         features: filtered,
         meta: {
             ...base.meta,
+            ...observed,
+            connected: base.meta.connected && observed.heardWithin24h > 0,
             count: filtered.length,
             coverage: theater,
         },
@@ -183,6 +187,7 @@ export function getVesselsGeoJson() {
                 shipType: v.shipType,
                 category: mapShipTypeCategory(v.shipType),
                 source: 'aisstream.io',
+                timestamp: new Date(v.updatedAt).toISOString(),
             }
         });
     }
@@ -194,6 +199,7 @@ export function getVesselsGeoJson() {
     if (vfConfig.fleetKey) sources.push('vesselfinder-fleet');
 
     const fleetEmpty = vfConfig.fleetKey && fleet.length === 0;
+    const observed = summarizeObservations(features);
 
     return {
         type: 'FeatureCollection',
@@ -203,7 +209,8 @@ export function getVesselsGeoJson() {
             fetchedAt: new Date().toISOString(),
             source: sources.length ? sources.join('+') : 'none',
             sources,
-            connected: ws_instance?.readyState === 1,
+            connected: ws_instance?.readyState === 1 && observed.heardWithin24h > 0,
+            ...observed,
             coverage: hasAisKey ? 'global' : (vfConfig.fleetKey ? 'fleet-only' : 'none'),
             requiresKey: !hasAisKey && !vfConfig.fleetKey,
             vesselfinder: {

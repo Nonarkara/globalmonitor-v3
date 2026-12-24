@@ -112,7 +112,7 @@ const buildVesselPaths = (vessels) => {
             const p = f.properties || {};
             const speedKnots = p.speed || 0;
             const direction = p.course ?? p.heading;
-            return speedKnots >= MIN_VESSEL_SPEED_KNOTS && Number.isFinite(direction);
+            return !p.stale && speedKnots >= MIN_VESSEL_SPEED_KNOTS && Number.isFinite(direction);
         })
         .map((f) => {
             const [lon, lat] = f.geometry.coordinates;
@@ -1707,6 +1707,10 @@ const MapContainer = ({
                                     <div className="traffic-tooltip-row">
                                         <span>Course</span>
                                         <span>{Math.round(p.course)}°</span>
+                                    </div>
+                                    <div className="traffic-tooltip-row">
+                                        <span>Last heard</span>
+                                        <span>{ageLabel(p.timestamp) || 'time unknown'}</span>
                                     </div>
                                     <div className="traffic-tooltip-row">
                                         <span>MMSI</span>

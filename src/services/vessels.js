@@ -12,7 +12,7 @@ export const annotateVesselAge = (payload, now = Date.now()) => {
     let fresh = 0;
     const features = payload.features.map((feature) => {
         const t = Date.parse(feature.properties?.timestamp);
-        const stale = Number.isFinite(t) ? now - t > limit : false;
+        const stale = !(now - t <= limit); // no timestamp: not known to be recent
         if (!stale) fresh += 1;
         return { ...feature, properties: { ...feature.properties, stale } };
     });

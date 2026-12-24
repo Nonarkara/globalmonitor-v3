@@ -347,47 +347,35 @@ export async function handleApiRequest(request, env, next) {
 
         if (url.pathname === '/api/vessels') {
             const theater = url.searchParams.get('theater') || 'global';
-            const cacheKey = `vessels:v7:${theater}`;
-            const ttlMs = 15 * 60 * 1000;
+            const cacheKey = `vessels:v8:${theater}`;
             const now = Date.now();
             const cached = getSharedCache().get(cacheKey);
+            const respond = (payload, cache) => jsonResponse(payload, 200, {
+                status: payload.meta.connected ? 'live' : (payload.meta.requiresKey ? 'unconfigured' : 'stale'),
+                source: payload.meta.source,
+                cache,
+                // The age of a position is when the ship was heard, not when we fetched it.
+                updatedAt: payload.meta.newestObservedAt || payload.meta.staticSnapshotAt,
+            });
             if (cached && cached.expiresAt > now) {
-                recordHealth(cacheKey, true, null);
-                const payload = cached.payload;
-                return jsonResponse(payload, 200, {
-                    // A committed snapshot is stale by definition; its age is the file's, not the cache's.
-                    status: payload.meta?.connected ? 'live' : (payload.meta?.requiresKey && !payload.meta?.staticSnapshot ? 'unconfigured' : 'stale'),
-                    source: payload.meta?.source,
-                    cache: 'hit',
-                    updatedAt: payload.meta?.staticSnapshot ? (payload.meta?.staticSnapshotAt || cached.updatedAt) : cached.updatedAt,
-                });
+                recordHealth(cacheKey, cached.payload.meta.connected, cached.payload.meta.aisError);
+                return respond(cached.payload, 'hit');
             }
 
             const payload = await fetchVesselsPayload(theater, { origin: url.origin, next });
-            const count = payload.features?.length ?? 0;
-            const usable = payload?.type === 'FeatureCollection' && (count > 0 || payload.meta?.requiresKey);
-            if (usable) {
-                const updatedAt = new Date().toISOString();
-                getSharedCache().set(cacheKey, { payload, updatedAt, expiresAt: now + ttlMs });
-                recordHealth(cacheKey, true, null);
-            } else if (cached?.payload?.features?.length > 0) {
-                // Upstream blipped: hold the last good snapshot rather than empty the map.
-                recordHealth(cacheKey, true, payload.meta?.aisError || 'stale hold');
-                return jsonResponse(cached.payload, 200, {
-                    status: 'stale',
-                    cache: 'stale-hold',
-                    updatedAt: cached.updatedAt,
-                });
-            } else {
-                recordHealth(cacheKey, false, payload.meta?.aisError || 'empty vessel snapshot');
-            }
+            const { connected, aisError } = payload.meta;
+            recordHealth(cacheKey, connected, connected ? null : (aisError || 'no ship heard in the last 24 h'));
 
-            return jsonResponse(payload, 200, {
-                status: payload.meta?.connected ? 'live' : (payload.meta?.requiresKey && !payload.meta?.staticSnapshot ? 'unconfigured' : 'stale'),
-                source: payload.meta?.source,
-                cache: usable ? 'miss' : 'bypass',
-                updatedAt: payload.meta?.staticSnapshot ? (payload.meta?.staticSnapshotAt || payload.meta?.fetchedAt) : payload.meta?.fetchedAt,
-            });
+            if (payload.features.length === 0 && cached?.payload.features.length > 0) {
+                // Upstream blipped: hold the last good answer rather than empty the map.
+                return respond({ ...cached.payload, meta: { ...cached.payload.meta, connected: false } }, 'stale-hold');
+            }
+            const usable = payload.features.length > 0 || payload.meta.requiresKey;
+            if (usable) {
+                // Ask again soon when the live source did not answer.
+                getSharedCache().set(cacheKey, { payload, expiresAt: now + (connected ? 15 : 2) * 60 * 1000 });
+            }
+            return respond(payload, usable ? 'miss' : 'bypass');
         }
 
         if (url.pathname === '/api/oracle') {

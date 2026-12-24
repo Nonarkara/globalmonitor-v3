@@ -74,6 +74,7 @@ function vesselRecordToFeature(entry, source = 'vesselfinder-fleet') {
             category: mapShipTypeCategory(shipType),
             imo: ais.IMO || null,
             destination: ais.DESTINATION || null,
+            timestamp: ais.TIMESTAMP || null, // "2026-12-23 08:04:03 UTC"
             source,
         },
     };

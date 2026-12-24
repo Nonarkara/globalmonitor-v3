@@ -1,9 +1,9 @@
 import { fetchAxiomGlobalSnapshot } from './axiomOverwatch.mjs';
 import { fetchFleetVessels, getVesselFinderConfig } from '../../server/lib/vesselFinder.mjs';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from './aisSnapshot.mjs';
+import { observedAtMs, summarizeObservations } from '../../server/lib/vesselAge.mjs';
 import { getSharedCache } from './cache.mjs';
 
-const AIS_CACHE_KEY = 'vessels:ais:global:v3';
 const MAX_CLIENT_VESSELS = 1200;
 const FLEET_SOURCE = 'vesselfinder-fleet';
 
@@ -13,22 +13,21 @@ const sampleForClient = (features, max = MAX_CLIENT_VESSELS) => {
     const pinned = features.filter((feature) => feature.properties?.source === FLEET_SOURCE);
     if (pinned.length >= max) return pinned.slice(0, max);
 
-    const sampleBudget = max - pinned.length;
-    const remainder = features.filter((feature) => feature.properties?.source !== FLEET_SOURCE);
-    const stride = remainder.length / sampleBudget;
-    const sampled = Array.from(
-        { length: sampleBudget },
-        (_, index) => remainder[Math.floor(index * stride)],
-    ).filter(Boolean);
-
-    const selected = new Set([...pinned, ...sampled]);
-    return features.filter((feature) => selected.has(feature));
+    // Most recently heard first. An even stride over Axiom's last-known list
+    // delivered ~200 ships heard today out of 1,200 while 2,800 were available.
+    const now = Date.now();
+    const recent = features
+        .filter((feature) => feature.properties?.source !== FLEET_SOURCE)
+        .sort((a, b) => observedAtMs(b, now) - observedAtMs(a, now))
+        .slice(0, max - pinned.length);
+    return [...pinned, ...recent];
 };
 const STATIC_SNAPSHOT_PATH = '/data/ais/ais-snapshot.json';
 const AIS_CACHE_TTL_MS = 15 * 60 * 1000;
 const AIS_STALE_HOLD_MS = 30 * 60 * 1000;
-/** CF Pages Workers open AIS WebSocket but receive zero frames — static snapshot only. */
-const IS_CF_WORKER = typeof navigator === 'undefined' && typeof globalThis.WebSocket !== 'undefined';
+const AXIOM_TIMEOUT_MS = 25_000; // the browser gives up on this route at 30 s
+/** CF Pages Workers open AIS WebSocket but receive zero frames. Workers do define `navigator`. */
+const isCfWorker = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
 const THEATER_BBOXES = {
     thailand: [95, 0.5, 108, 22],
@@ -65,15 +64,7 @@ const mergeFeatures = (primary, supplement) => {
     return [...byMmsi.values()];
 };
 
-const resolveSnapshotAisSource = (staticMeta, features) => {
-    const metaSource = staticMeta?.source || '';
-    if (metaSource.includes('axiom-overwatch')) return 'axiom-overwatch';
-    const featureSource = features?.[0]?.properties?.source || '';
-    if (featureSource.includes('axiom-overwatch')) return 'axiom-overwatch';
-    return 'static-snapshot';
-};
-
-/** Static snapshot baked into dist/ — fallback when Worker WebSocket collect is empty. */
+/** Static snapshot baked into dist/ — last resort. A file is never a live provider, whoever filled it. */
 async function loadStaticAisSnapshot(origin, next) {
     if (!origin) return { features: [], meta: null, error: 'no_origin' };
 
@@ -109,8 +100,8 @@ async function loadStaticAisSnapshot(origin, next) {
     }
 }
 
-const cacheAisResult = (cache, now, features, aisSource, staticMeta, error, aisAttempt) => {
-    cache.set(AIS_CACHE_KEY, {
+const cacheAisResult = (cache, cacheKey, now, features, aisSource, staticMeta, error, aisAttempt) => {
+    cache.set(cacheKey, {
         features,
         error: error || null,
         expiresAt: now + AIS_CACHE_TTL_MS,
@@ -121,11 +112,13 @@ const cacheAisResult = (cache, now, features, aisSource, staticMeta, error, aisA
     });
 };
 
-/** One global AIS collect per cache TTL — static snapshot first on CF (WS never delivers frames). */
-async function getGlobalAisFeatures(apiKey, origin, next) {
+/** One AIS collect per theater per cache TTL: live REST, then the socket (Node only), then the file. */
+async function getAisFeatures(theater, apiKey, origin, next) {
     const cache = getSharedCache();
+    const bbox = THEATER_BBOXES[theater]; // undefined = the whole planet
+    const cacheKey = `vessels:ais:${bbox ? theater : 'global'}:v4`; // an unknown theater name must not buy its own pull
     const now = Date.now();
-    const hit = cache.get(AIS_CACHE_KEY);
+    const hit = cache.get(cacheKey);
     if (hit && hit.expiresAt > now) {
         return {
             features: hit.features || [],
@@ -143,17 +136,15 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
     let staticCache = null;
     let aisAttempt = null;
 
-    const staticResult = await loadStaticAisSnapshot(origin, next);
-    staticCache = staticResult.cache;
-    staticMeta = staticResult.meta;
-    if (staticResult.features.length > 0) {
-        features = staticResult.features;
-        aisSource = resolveSnapshotAisSource(staticMeta, features);
-    } else if (staticResult.error) {
-        error = staticResult.error;
+    const axiomResult = await fetchAxiomGlobalSnapshot({ timeoutMs: AXIOM_TIMEOUT_MS, bbox });
+    if (axiomResult.features.length > 0) {
+        features = axiomResult.features;
+        aisSource = 'axiom-overwatch';
+    } else {
+        error = axiomResult.error;
     }
 
-    if (features.length === 0 && !IS_CF_WORKER && apiKey) {
+    if (features.length === 0 && !isCfWorker() && apiKey) {
         const aisResult = await fetchAisSnapshotWithRetry(apiKey, {
             boundingBoxes: AIS_BOXES_BY_THEATER.global,
             timeoutMs: 22000,
@@ -168,33 +159,14 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
         } else if (!error) {
             error = aisResult.error || 'empty_ais_snapshot';
         }
-    } else if (features.length === 0 && IS_CF_WORKER && !error) {
-        error = 'empty_ais_snapshot';
-    }
-
-    if (features.length === 0) {
-        const axiomResult = await fetchAxiomGlobalSnapshot();
-        if (axiomResult.features?.length > 0) {
-            features = axiomResult.features;
-            aisSource = 'axiom-overwatch';
-            staticMeta = {
-                collectedAt: axiomResult.meta?.updated_at ?? new Date().toISOString(),
-                vesselCount: axiomResult.features.length,
-                source: 'axiom-overwatch.io',
-                truncated: axiomResult.truncated ?? false,
-            };
-            error = null;
-        } else if (!error) {
-            error = axiomResult.error || 'empty_ais_snapshot';
-        }
     }
 
     if (features.length > 0) {
-        cacheAisResult(cache, now, features, aisSource, staticMeta, null, aisAttempt);
+        cacheAisResult(cache, cacheKey, now, features, aisSource, staticMeta, null, aisAttempt);
         return {
             features,
             error: null,
-            cache: aisSource === 'static-snapshot' ? 'static-fallback' : 'miss',
+            cache: 'miss',
             aisAttempt,
             aisSource,
             staticMeta,
@@ -213,12 +185,16 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
         };
     }
 
+    // Not cached here: an old file must not block the next try at a live source.
+    const staticResult = await loadStaticAisSnapshot(origin, next);
+    staticCache = staticResult.cache;
+    staticMeta = staticResult.meta;
     return {
-        features: [],
+        features: staticResult.features,
         error,
-        cache: 'bypass',
+        cache: staticResult.features.length > 0 ? 'static-fallback' : 'bypass',
         aisAttempt,
-        aisSource: null,
+        aisSource: staticResult.features.length > 0 ? 'static-snapshot' : null,
         staticMeta,
         staticCache,
     };
@@ -230,54 +206,23 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
     const aisKey = process.env.AISSTREAM_API_KEY || '';
     const hasAisKey = Boolean(aisKey);
 
-    const fleetResult = vfConfig.fleetKey ? await fetchFleetVessels() : { vessels: [], fleetSize: 0, error: null };
+    const [fleetResult, aisResult] = await Promise.all([
+        vfConfig.fleetKey ? fetchFleetVessels() : { vessels: [], fleetSize: 0, error: null },
+        getAisFeatures(theater, aisKey, origin, next).catch((err) => ({ features: [], error: err.message })),
+    ]);
     const fleet = fleetResult.vessels || [];
 
-    let aisFeatures = [];
-    let aisError = null;
-    let aisCache = null;
-    let aisAttempt = null;
-    let aisSource = null;
-    let staticMeta = null;
-    if (hasAisKey) {
-        try {
-            const aisResult = await getGlobalAisFeatures(aisKey, origin, next);
-            aisFeatures = aisResult.features;
-            aisError = aisResult.error;
-            aisCache = aisResult.cache;
-            aisAttempt = aisResult.aisAttempt ?? null;
-            aisSource = aisResult.aisSource ?? null;
-            staticMeta = aisResult.staticMeta ?? null;
-        } catch (err) {
-            aisError = err.message;
-        }
-    } else {
-        const staticResult = await loadStaticAisSnapshot(origin, next);
-        if (staticResult.features.length > 0) {
-            aisFeatures = staticResult.features;
-            staticMeta = staticResult.meta;
-            aisSource = resolveSnapshotAisSource(staticMeta, aisFeatures);
-            aisCache = staticResult.cache;
-        } else {
-            const axiomResult = await fetchAxiomGlobalSnapshot();
-            if (axiomResult.features?.length > 0) {
-                aisFeatures = axiomResult.features;
-                aisSource = 'axiom-overwatch';
-                staticMeta = {
-                    collectedAt: axiomResult.meta?.updated_at ?? new Date().toISOString(),
-                    vesselCount: axiomResult.features.length,
-                    source: 'axiom-overwatch.io',
-                    truncated: axiomResult.truncated ?? false,
-                };
-            } else {
-                aisError = axiomResult.error || staticResult.error || 'empty_ais_snapshot';
-            }
-        }
-    }
+    const aisFeatures = aisResult.features;
+    const aisError = aisResult.error;
+    const aisCache = aisResult.cache ?? null;
+    const aisAttempt = aisResult.aisAttempt ?? null;
+    const aisSource = aisResult.aisSource ?? null;
+    const staticMeta = aisResult.staticMeta ?? null;
 
     const merged = mergeFeatures(fleet, aisFeatures);
     const filtered = filterByTheater(merged, theater);
     const clientFeatures = sampleForClient(filtered);
+    const observed = summarizeObservations(filtered);
     const theaterAisCount = filterByTheater(aisFeatures, theater).length;
     const sources = [];
     // A committed snapshot file is credited as a snapshot, never as the live
@@ -300,24 +245,26 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
             fetchedAt: new Date().toISOString(),
             source: sources.length ? sources.join('+') : 'none',
             sources,
-            // `connected` means a live feed answered. A snapshot off disk is not
-            // connected — the route stamps it STALE and the legend shows its age.
-            connected: ((hasAisKey && !fromStaticSnapshot) || aisSource === 'axiom-overwatch') && theaterAisCount > 0 || (vfConfig.fleetKey && !fleetResult.error),
+            // `connected` means a live source answered AND a ship in view was heard
+            // in the last 24 h. A file is not a feed; nor is a fetch that returned
+            // only old positions; nor an empty fleet that answered without error.
+            connected: !fromStaticSnapshot && observed.heardWithin24h > 0,
+            ...observed,
             staticSnapshot: fromStaticSnapshot,
             coverage: (hasAisKey || aisSource === 'static-snapshot' || aisSource === 'axiom-overwatch')
                 ? (vfConfig.fleetKey ? 'ais-snapshot+fleet' : 'ais-snapshot')
                 : (vfConfig.fleetKey ? 'fleet-only' : 'none'),
-            requiresKey: !hasAisKey && !vfConfig.fleetKey,
+            requiresKey: !hasAisKey && !vfConfig.fleetKey && aisFeatures.length === 0,
             runtime: 'cloudflare-pages',
             aisGlobalCount: aisFeatures.length,
             aisCache,
             aisSource,
             staticSnapshotAt: staticMeta?.collectedAt ?? null,
             aisNote: aisSource === 'axiom-overwatch'
-                ? 'Axiom Overwatch REST fallback (CC-BY 4.0, axiomoverwatch.io) — 15 min cache, no API key'
+                ? 'Axiom Overwatch REST (CC-BY 4.0, axiomoverwatch.io) — 15 min cache, no API key. Last known position per ship: read each timestamp'
                 : hasAisKey
                     ? (aisSource === 'static-snapshot'
-                        ? 'Static AIS snapshot fallback (Worker WS empty) — refresh via scripts/refresh-ais-snapshot.mjs'
+                        ? 'Committed snapshot file — the live source did not answer, see aisError'
                         : 'Global AIS snapshot (15 min cache, 22s+8s collect + stale hold) filtered by theater bbox')
                     : null,
             aisError,
