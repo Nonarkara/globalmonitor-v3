@@ -1,0 +1,8 @@
+{
+  "type": "FeatureCollection",
+  "features": [],
+  "meta": {
+    "removed": "2026-12-24",
+    "note": "Ship positions removed: the provider may not pass them on. This empty file stays because Cloudflare Pages keeps serving a deleted asset for up to a week."
+  }
+}
