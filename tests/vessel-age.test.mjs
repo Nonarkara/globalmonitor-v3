@@ -5,7 +5,7 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { getSharedCache } from '../functions/_lib/cache.mjs';
 import { handleApiRequest } from '../functions/_lib/router.mjs';
 import { trafficArchive } from '../src/services/trafficArchive.js';
@@ -53,7 +53,7 @@ test('with the live source down the feed is empty, undated and not connected, ev
     assert.equal(body.meta.newestObservedAt, null);
     assert.equal(status, 'stale');
     assert.equal(updatedAt, '');
-    assert.equal(existsSync(new URL('../public/data/ais', import.meta.url)), false);
+    assert.deepEqual(JSON.parse(readFileSync(new URL('../public/data/ais/ais-snapshot.json', import.meta.url))).features, []);
 
     // An empty answer is held briefly, so visitors do not each re-ask a source that said no.
     let asked = 0;
