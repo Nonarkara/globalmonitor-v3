@@ -355,14 +355,14 @@ export async function handleApiRequest(request, env, next) {
                 source: payload.meta.source,
                 cache,
                 // The age of a position is when the ship was heard, not when we fetched it.
-                updatedAt: payload.meta.newestObservedAt || payload.meta.staticSnapshotAt,
+                updatedAt: payload.meta.newestObservedAt,
             });
             if (cached && cached.expiresAt > now) {
                 recordHealth(cacheKey, cached.payload.meta.connected, cached.payload.meta.aisError);
                 return respond(cached.payload, 'hit');
             }
 
-            const payload = await fetchVesselsPayload(theater, { origin: url.origin, next });
+            const payload = await fetchVesselsPayload(theater);
             const { connected, aisError } = payload.meta;
             recordHealth(cacheKey, connected, connected ? null : (aisError || 'no ship heard in the last 24 h'));
 
@@ -370,12 +370,9 @@ export async function handleApiRequest(request, env, next) {
                 // Upstream blipped: hold the last good answer rather than empty the map.
                 return respond({ ...cached.payload, meta: { ...cached.payload.meta, connected: false } }, 'stale-hold');
             }
-            const usable = payload.features.length > 0 || payload.meta.requiresKey;
-            if (usable) {
-                // Ask again soon when the live source did not answer.
-                getSharedCache().set(cacheKey, { payload, expiresAt: now + (connected ? 15 : 2) * 60 * 1000 });
-            }
-            return respond(payload, usable ? 'miss' : 'bypass');
+            // Ask again soon when the live source did not answer, but not on every visit.
+            getSharedCache().set(cacheKey, { payload, expiresAt: now + (connected ? 15 : 2) * 60 * 1000 });
+            return respond(payload, 'miss');
         }
 
         if (url.pathname === '/api/oracle') {

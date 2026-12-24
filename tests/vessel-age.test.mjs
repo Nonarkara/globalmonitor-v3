@@ -5,6 +5,7 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { getSharedCache } from '../functions/_lib/cache.mjs';
 import { handleApiRequest } from '../functions/_lib/router.mjs';
 import { trafficArchive } from '../src/services/trafficArchive.js';
@@ -44,28 +45,33 @@ const serve = async ({ upstream, file }) => {
 
 afterEach(() => { globalThis.fetch = realFetch; });
 
-test('an old snapshot file is never connected, whatever provider filled it', async () => {
-    const { status, updatedAt, body } = await serve({ upstream: null, file: [ship('1', '2026-04-06T09:48:16Z'), ship('2', OLD)] });
+// Axiom may not pass positions on, so none are kept in the repo or handed out from a file.
+test('with the live source down the feed is empty, undated and not connected, even if a file exists', async () => {
+    const { status, updatedAt, body } = await serve({ upstream: null, file: [ship('1', OLD)] });
+    assert.deepEqual(body.features, []);
     assert.equal(body.meta.connected, false);
-    assert.equal(body.meta.staticSnapshot, true);
-    assert.equal(body.meta.newestObservedAt, new Date(OLD).toISOString());
-    assert.equal(body.meta.heardWithin24h, 0);
+    assert.equal(body.meta.newestObservedAt, null);
     assert.equal(status, 'stale');
-    assert.equal(updatedAt, new Date(OLD).toISOString());
-    assert.match(trafficArchive('vessel', body.meta, Date.now()).label, /^Archived snapshot · 2026-06-23/);
+    assert.equal(updatedAt, '');
+    assert.equal(existsSync(new URL('../public/data/ais', import.meta.url)), false);
+
+    // An empty answer is held briefly, so visitors do not each re-ask a source that said no.
+    let asked = 0;
+    globalThis.fetch = async () => { asked += 1; return new Response('{}', { status: 403 }); };
+    await handleApiRequest(new Request('https://site.test/api/vessels?theater=indopacific'), {});
+    assert.equal(asked, 0);
 });
 
 test('an upstream that answers with only old positions is not connected, and the map hides them', async () => {
     const { status, body } = await serve({ upstream: [ship('1', OLD)], file: [] });
     assert.equal(body.meta.connected, false);
-    assert.equal(body.meta.staticSnapshot, false);
     assert.equal(status, 'stale');
     const archive = trafficArchive('vessel', body.meta, Date.now());
     assert.equal(archive.hidden, true);
     assert.match(archive.label, /2026-06-23/);
 });
 
-test('a live upstream beats the file, and sampling keeps the most recently heard ships', async () => {
+test('sampling keeps the most recently heard ships', async () => {
     const upstream = Array.from({ length: 2400 }, (_, i) => ship(String(i), i % 2 ? OLD : ago(2)));
     const { status, body } = await serve({ upstream, file: [ship('file', OLD)] });
     assert.equal(body.meta.connected, true);

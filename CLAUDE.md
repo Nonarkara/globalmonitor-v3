@@ -59,7 +59,7 @@ loader falls through to **adsb.lol** (same readsb v2 API, keyless, answers from 
 Cloudflare edge). Each theater fetch has an 11 s wall (partial live beats a browser
 timeout); if nothing answers, `/api/flights` serves the committed
 `public/data/flights/adsb-snapshot.geojson`, cut to the theater and labelled
-`stale: true`. Ships: Axiom Overwatch REST + VesselFinder fleet + committed AIS asset.
+`stale: true`. Ships: Axiom Overwatch REST (refusing since 24 Dec 2026) + VesselFinder fleet; no ship file is committed.
 
 **Rule**: Always have a deployment plan that doesn't require payment — and one that
 doesn't require a laptop to be awake.

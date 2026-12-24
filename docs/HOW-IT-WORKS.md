@@ -83,7 +83,7 @@ Copernicus preview query params that exist in code: `theater` (`middleeast` or `
 
 ## Production caveats (as implemented)
 
-- **AIS WebSocket** needs a long-running Node process (`npm run dev:stack`). Cloudflare Pages uses the Axiom Overwatch REST snapshot (CC-BY 4.0, [axiomoverwatch.io](https://axiomoverwatch.io)) when that collector is unavailable; VesselFinder is an optional fleet overlay, not a global map; a committed AIS asset lives under `public/data/ais/`.
+- **AIS WebSocket** needs a long-running Node process (`npm run dev:stack`). Cloudflare Pages uses the Axiom Overwatch REST snapshot (CC-BY 4.0, [axiomoverwatch.io](https://axiomoverwatch.io)) when that collector is unavailable; VesselFinder is an optional fleet overlay, not a global map. Axiom stopped sharing positions over its API on 24 Dec 2026 (HTTP 403, `raw_positions_not_shared`: its suppliers' terms do not allow it), so no ship file is committed and the layer is empty until another source is approved.
 - **Flights.** airplanes.live may 403 unregistered callers; the loader falls through to **adsb.lol** (same readsb v2 API, keyless). Each theater fetch has a wall-clock deadline; if nothing answers, `/api/flights` serves `public/data/flights/adsb-snapshot.geojson`, cut to the theater bbox and labelled `stale: true`. `npm run refresh:flights` rewrites that snapshot (wired into `deploy:pages`).
 - Isolate memory on Pages is empty on a cold start. Heavy layers therefore also ship snapshot files under `public/data/`.
 - **RainViewer.** `api.rainviewer.com` may timeout from the Workers edge; the weather-radar layer can show stale or empty from Pages even when local Node is fine.
