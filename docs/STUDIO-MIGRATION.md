@@ -48,7 +48,7 @@ flagship's `main`. Do not deploy from it.
 
 - War Monitor: the news fix is deployed and working. Its aircraft layer (OpenSky) still returns an error, and `.wrangler/cache/` is committed in that public repo (it holds the Cloudflare account email).
 - Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret.
-- The flagship's `main` is pushed but not deployed.
+- The flagship was deployed from `481b20d` on 2026-12-27 (rollback: deployment `a4efd2f8`). Its ship layer is empty: the Axiom source answers 403.
 - JAXA aerosol: JAXA currently redirects to a service-status page. The map says "unavailable".
 - Held for review: eslint 10, vite 8, lucide-react 1, `@vitejs/plugin-react` 6, `eslint-plugin-react-hooks` 7.1.
 - Open pull requests: flagship #9 (offline readings; review findings open), #5 and MEM #3 (logo), #8 and #12 (deploy workflow, overtaken by later changes on `main`), #14 (already in `main`), #3 (Node version); Asia #35 (Actions versions; fails a release-gate test), #37 and #39 (dependencies, overtaken), #5.
