@@ -24,6 +24,7 @@ git clone https://github.com/nonarkara/middleeast-monitor.git v1-basic
 
 - Node 26 and npm 11 were used on the laptop. In each app: `npm ci`, then `npx playwright install chromium`.
 - `gh auth login` and `wrangler login`.
+- The Cloudflare login has more than one account, so set `CLOUDFLARE_ACCOUNT_ID` before any `wrangler` deploy or it stops with an error.
 - Copy `v3-global/.env.local` from the laptop by hand (AirDrop). It is ignored by git and must stay out of these public repos.
 - Cloudflare Pages secrets live in Cloudflare and need no move.
 - Git hooks do not travel with a clone.
@@ -38,14 +39,14 @@ git clone https://github.com/nonarkara/middleeast-monitor.git v1-basic
 | `studio/stash-2026-10-10-identity-audit` | globalmonitor | the October stash, with its untracked files |
 | `studio/wip-mem` | mem-by-non | uncommitted `app.js` refactor and check scripts |
 | `studio/wip-war-monitor` | middleeast-monitor | local editor and host settings |
-| `studio/war-monitor-off-fly` | middleeast-monitor | tested fix for the dead news proxy, **not yet on `main`** |
+| `studio/war-monitor-off-fly` | middleeast-monitor | the dead-news-proxy fix, now also on `main` |
 
 The `classic` branch in `globalmonitor` is retired: its five stranded commits are now on the
 flagship's `main`. Do not deploy from it.
 
 ## Open items
 
-- War Monitor: publish `studio/war-monitor-off-fly` (merge to `main`, then deploy). Its news still calls the suspended Fly host.
+- War Monitor: the fix is on `main` but **not deployed**. The live site still calls the suspended Fly host until it is.
 - Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret.
 - The flagship's `main` is pushed but not deployed.
 - JAXA aerosol: JAXA currently redirects to a service-status page. The map says "unavailable".
