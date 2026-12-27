@@ -1,6 +1,6 @@
 # Moving this codebase to the Studio
 
-Written 2026-12-27. Everything committed or uncommitted on the laptop is on GitHub.
+Written 2026-12-27, updated 2026-12-28. Everything committed or uncommitted on the laptop is on GitHub.
 
 ## Clone (run inside an empty `conflict-tracker` folder)
 
@@ -46,9 +46,12 @@ flagship's `main`. Do not deploy from it.
 
 ## Open items
 
-- War Monitor: the news fix is deployed and working. Its aircraft layer (OpenSky) still returns an error, and `.wrangler/cache/` is committed in that public repo (it holds the Cloudflare account email).
-- Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret.
-- The flagship was deployed from `481b20d` on 2026-12-27 (rollback: deployment `a4efd2f8`). Its ship layer is empty: the Axiom source answers 403.
-- JAXA aerosol: JAXA currently redirects to a service-status page. The map says "unavailable".
+- **Ships.** The only ship source, aisstream.io, ends on 31 December 2026 and on 28 December delivered northern Europe only: no ships in the Gulf or Asia. The flagship reads the World Console's capture, so a push to `middleeast` refreshes it; it stops drawing a capture after 24 hours. Axiom answers 403. A new ship source has to be chosen.
+- **World Console date slider.** It does not change the map and sits mostly under the ticker on phones. Kept until the owner says to remove it.
+- **War Monitor.** Aircraft now come from adsb.lol through `/api/aircraft`, and `.wrangler/` is untracked. Old commits in that public repo still hold the Cloudflare account email. Some upstream news and weather requests still fail at times.
+- **Keys that only the owner can add:** ACLED (conflict events are sample data) and NASA FIRMS for the flagship and World Console (Asia and MEM already show fires).
+- Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret. Deploy by hand.
+- JAXA aerosol: JAXA redirects to a service-status page. The map says "unavailable".
+- Asia phone map is below its 60% floor at 320×568 with text at 200% (53%).
 - Held for review: eslint 10, vite 8, lucide-react 1, `@vitejs/plugin-react` 6, `eslint-plugin-react-hooks` 7.1.
-- Open pull requests: flagship #9 (offline readings; review findings open), #5 and MEM #3 (logo), #8 and #12 (deploy workflow, overtaken by later changes on `main`), #14 (already in `main`), #3 (Node version); Asia #35 (Actions versions; fails a release-gate test), #37 and #39 (dependencies, overtaken), #5.
+- Open pull requests (none closed): flagship #3, #5, #8, #9, #12, #14; `globalmonitor` #5, #10, #35, #37, #49; MEM #3. What was useful in them is largely in the branches already.
