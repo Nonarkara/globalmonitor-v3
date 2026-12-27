@@ -17,10 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci || npm install
-      - run: npx vite build
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      # `npm run build`, not bare vite: its postbuild step is the public-bundle gate.
+      - run: npm run build
         env:
           VITE_API_BASE_URL: ""
+      - run: npm audit --audit-level=moderate
       - name: Deploy to Cloudflare Pages
         # npx fetches wrangler into its own cache. The action installs it inside
         # the repo, where the zod override in package.json breaks it

@@ -2,6 +2,17 @@
 
 Last updated: 2026-06-21 (Cloudflare Pages primary — Fly.io retired).
 
+## Ships on the flagship (2026-12-28)
+
+`functions/_lib/vessels.mjs` reads `https://globalmonitor-me.pages.dev/data/ais/ais-snapshot.json`
+(World Console's aisstream.io capture). It accepts `source: aisstream.io` only, never calls it live,
+never moves the positions, and stops drawing them 24 h after `collectedAt`.
+
+- It refreshes only when the World Console is deployed. No deploy for a day means no ships here.
+- The capture of 2026-12-27 14:56 UTC held 165 ships, all in northern Europe: none in the Middle East,
+  Indo-Pacific or Thailand views. Only Global shows them.
+- Axiom Overwatch now answers 403 `raw_positions_not_shared`; its client code was removed.
+
 ## VERIFY BEFORE RECOMMEND (mandatory for all agents)
 
 **Never tell Dr Non to open a URL or run a command unless the agent verified it in the same session** (curl, browser MCP, or equivalent). If unverified, say **"I have not verified this yet"** — never "open http://localhost:5180" or "it should work now."

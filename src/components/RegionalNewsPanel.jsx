@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { fetchLiveNews } from '../services/liveNews';
 import { fetchBackendJson } from '../services/backendClient';
+import { isStaleReading } from '../services/readingStatus.js';
 import { Rss, RefreshCw } from 'lucide-react';
 
 const safeDateString = (value) => {
@@ -11,6 +12,7 @@ const safeDateString = (value) => {
 
 const RegionalNewsPanel = ({ regionName, title, activeSourceIds, viewMode = 'middleeast' }) => {
     const [news, setNews] = useState([]);
+    const [isStale, setIsStale] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const mountedRef = useRef(true);
 
@@ -35,7 +37,7 @@ const RegionalNewsPanel = ({ regionName, title, activeSourceIds, viewMode = 'mid
         };
         if (RSS_REGIONS[regionName]) {
             fetchBackendJson('/api/news-rss', { q: RSS_REGIONS[regionName] })
-                .then((items) => { if (mountedRef.current) setNews(Array.isArray(items) ? items : []); })
+                .then((items) => { if (mountedRef.current) { setNews(Array.isArray(items) ? items : []); setIsStale(isStaleReading(items?.__meta)); } })
                 .catch(() => { if (mountedRef.current) setNews([]); })
                 .finally(() => { if (mountedRef.current) setIsRefreshing(false); });
             return;
@@ -43,7 +45,7 @@ const RegionalNewsPanel = ({ regionName, title, activeSourceIds, viewMode = 'mid
 
         if (regionName === 'DEPA') {
             fetchBackendJson('/api/news-rss', { q: '"Digital Economy Promotion Agency" OR "สำนักงานส่งเสริมเศรษฐกิจดิจิทัล"', hl: 'th-TH' })
-                .then((items) => { if (mountedRef.current) setNews(Array.isArray(items) ? items : []); })
+                .then((items) => { if (mountedRef.current) { setNews(Array.isArray(items) ? items : []); setIsStale(isStaleReading(items?.__meta)); } })
                 .catch(() => { if (mountedRef.current) setNews([]); })
                 .finally(() => { if (mountedRef.current) setIsRefreshing(false); });
             return;
@@ -52,6 +54,7 @@ const RegionalNewsPanel = ({ regionName, title, activeSourceIds, viewMode = 'mid
         fetchLiveNews(activeSourceIds).then(data => {
             if (!mountedRef.current) return;
             if (!Array.isArray(data)) { setNews([]); return; }
+            setIsStale(isStaleReading(data.__meta));
             let sliceStart = 0;
             if (regionName === 'Global' || viewMode === 'indopacific') sliceStart = 5;
             if (regionName === 'Thailand' || viewMode === 'thailand') sliceStart = 10;
@@ -87,7 +90,7 @@ const RegionalNewsPanel = ({ regionName, title, activeSourceIds, viewMode = 'mid
                     >
                         <RefreshCw size={14} className={isRefreshing ? 'spin-anim' : ''} />
                     </button>
-                    <span style={{ fontSize: '0.65rem', color: news.length ? 'var(--green)' : 'var(--ink-3)', fontWeight: 'bold', background: 'var(--panel)', border: '1px solid var(--line)', padding: '2px 6px', borderRadius: 0 }}>{news.length ? 'LIVE' : (isRefreshing ? '…' : 'NO SIGNAL')}</span>
+                    <span style={{ fontSize: '0.65rem', color: news.length && !isStale ? 'var(--green)' : 'var(--ink-3)', fontWeight: 'bold', background: 'var(--panel)', border: '1px solid var(--line)', padding: '2px 6px', borderRadius: 0 }}>{news.length ? (isStale ? 'STALE' : 'LIVE') : (isRefreshing ? '…' : 'NO SIGNAL')}</span>
                 </div>
             </div>
             <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

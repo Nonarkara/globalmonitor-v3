@@ -177,7 +177,7 @@ const Sidebar = ({
                                         const layerDesc = layer.id === 'flights' && isActive
                                             ? `${flightCount > 0 ? flightCount.toLocaleString() : '...'} aircraft · ADS-B`
                                             : layer.id === 'vessels' && isActive
-                                                ? `${vesselCount > 0 ? vesselCount.toLocaleString() : '...'} vessels · AIS`
+                                                ? (vesselCount > 0 ? `${vesselCount.toLocaleString()} vessels · AIS` : layer.desc)
                                                 : layer.desc;
                                         return (
                                             <button

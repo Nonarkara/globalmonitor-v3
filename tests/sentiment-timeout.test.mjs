@@ -46,3 +46,30 @@ test('429 remains distinguishable from timeout and keeps bounded retry guidance'
     assert.equal(res.headers.get('Retry-After'), '900');
     assert.equal((await res.json()).reason, 'provider-rate-limit');
 });
+
+test('a plain-text refusal is unavailable, and the edge cache serves the last real series with its date', async t => {
+    const cache = getSharedCache();
+    cache.delete(key);
+    const kept = new Map();
+    globalThis.caches = { default: {
+        match: async url => kept.get(url)?.clone(),
+        put: async (url, response) => { kept.set(url, response); },
+    } };
+    t.after(() => { delete globalThis.caches; cache.delete(key); });
+    let answer = () => Response.json({ timeline: [{ series: 'tone', data: [{ date: '20261228', value: -2 }] }] });
+    t.mock.method(globalThis, 'fetch', async () => answer());
+    const first = await (await handleApiRequest(request(), {})).json();
+
+    cache.delete(key); // a new isolate
+    answer = () => new Response('Please limit requests to one every 5 seconds');
+    const res = await handleApiRequest(request(), {});
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('X-Tech-Status'), 'stale');
+    assert.equal(res.headers.get('X-Tech-Updated-At'), first.fetchedAt);
+    assert.deepEqual(await res.json(), first);
+
+    kept.clear();
+    const cold = await handleApiRequest(request(), {});
+    assert.equal(cold.status, 503);
+    assert.equal((await cold.json()).reason, 'provider-error');
+});

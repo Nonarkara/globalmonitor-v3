@@ -18,7 +18,7 @@ const cacheGet = (key) => {
         const raw = localStorage.getItem(CACHE_PREFIX + key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        return parsed.items?.map((it) => ({ ...it, pubDate: new Date(it.pubDate) })) || null;
+        return parsed.items?.map((it) => ({ ...it, pubDate: it.pubDate ? new Date(it.pubDate) : null })) || null;
     } catch { return null; }
 };
 const cacheSet = (key, items) => {
@@ -47,6 +47,7 @@ const CountryNewsPanel = ({ mode = 'indopacific', selectedCode, onSelect }) => {
     const [localCode, setLocalCode] = useState(selectedCode || fallbackCode);
     const activeCode = selectedCode || (items.some((item) => item[codeKey] === localCode) ? localCode : fallbackCode);
     const [news, setNews] = useState([]);
+    const [isStale, setIsStale] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const mounted = useRef(true);
 
@@ -58,12 +59,14 @@ const CountryNewsPanel = ({ mode = 'indopacific', selectedCode, onSelect }) => {
         // Show cache instantly so the panel never looks empty when you click around.
         const cached = cacheGet(cacheKey);
         if (cached?.length) setNews(cached);
+        setIsStale(Boolean(cached?.length)); // saved items until a fresh answer lands
         setIsRefreshing(true);
         fetcher(activeCode)
             .then((r) => {
                 if (!mounted.current) return;
                 const items = r.items || [];
                 if (items.length) {
+                    setIsStale(Boolean(r.stale));
                     setNews(items);
                     cacheSet(cacheKey, items);
                 } else if (!cached?.length) {
@@ -99,7 +102,7 @@ const CountryNewsPanel = ({ mode = 'indopacific', selectedCode, onSelect }) => {
                     >
                         <RefreshCw size={14} className={isRefreshing ? 'spin-anim' : ''} />
                     </button>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--green)', fontWeight: 'bold', background: 'var(--panel)', border: '1px solid var(--line)', padding: '2px 6px' }}>LIVE</span>
+                    <span style={{ fontSize: '0.65rem', color: news.length && !isStale ? 'var(--green)' : 'var(--ink-3)', fontWeight: 'bold', background: 'var(--panel)', border: '1px solid var(--line)', padding: '2px 6px' }}>{news.length ? (isStale ? 'STALE' : 'LIVE') : (isRefreshing ? '…' : 'NO SIGNAL')}</span>
                 </div>
             </div>
 

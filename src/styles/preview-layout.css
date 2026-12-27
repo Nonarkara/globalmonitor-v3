@@ -164,7 +164,38 @@
   .preview-dock .mobile-theater-btn { flex: 0 0 auto; padding-inline: 16px; }
 }
 
-@media (max-width: 390px) {
-  .globewatch-shell .header-brand-logo { max-width: 17px; }
-  .globewatch-shell .header-brand-logo-pmua { max-width: 30px; }
+/* The depa file is square with wide blank bands; crop them so the mark reads. */
+.preview-compact .header-brand-logo.header-brand-logo-depa { aspect-ratio: 17 / 10; max-width: none; object-fit: cover; }
+
+.map-legend-eo { display: none; }
+@media (min-width: 601px) {
+  .preview-compact .map-legend--eo-only { display: none; }
+}
+
+/* Phone: partner marks get their own legible line, five theater tabs fit the
+   dock, and imagery credits live under Sources instead of floating on the map. */
+@media (max-width: 600px) {
+  .preview-compact .header-bar { display: grid; grid-template: 'title controls' auto 'logos controls' auto / minmax(0, 1fr) auto; align-content: center; column-gap: 6px; row-gap: 2px; }
+  .preview-compact .header-status { grid-area: title; justify-self: start; align-self: end; min-height: 0; height: auto; padding: 0; }
+  .preview-compact .header-controls { grid-area: controls; }
+  .preview-compact .header-title { line-height: 1.2; }
+  .preview-compact .header-brand-strip { grid-area: logos; gap: 8px; padding: 1px 3px; overflow: visible; }
+  .preview-compact .header-brand-logo { height: 20px; max-width: none; }
+  .preview-compact .header-brand-logo-pmua { height: 24px; max-width: none; }
+  .preview-compact .header-brand-logo.header-brand-logo-depa { height: 22px; }
+  .preview-dock .mobile-theater-btn { flex: 1 1 auto; min-width: 0; padding-inline: 1px; font-size: min(12px, 3.1vw); letter-spacing: 0; }
+  .preview-compact .map-eo-labels > div:not(.is-note) { display: none !important; }
+  .preview-compact .map-legend-eo { display: flex; }
+}
+
+@media (max-width: 359px) {
+  .preview-compact .header-brand-strip { gap: 5px; }
+  .preview-compact .header-brand-logo { height: 15px; }
+  .preview-compact .header-brand-logo-pmua { height: 17px; }
+  .preview-compact .header-brand-logo.header-brand-logo-depa { height: 16px; }
+}
+
+/* No pointer to follow on touch: the readout appears once a tap gives it a place. */
+@media (hover: none) {
+  .preview-compact .map-coord-readout:not(.has-coords) { display: none; }
 }

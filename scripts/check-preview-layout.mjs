@@ -93,8 +93,8 @@ try {
     assert.equal(await tools.getAttribute('aria-expanded'), 'false');
     const layers = page.getByRole('button', { name: 'Layers', exact: true });
     await layers.click();
-    for (const name of ['Flights', 'Ships']) {
-        const toggle = page.getByRole('button', { name, exact: true });
+    for (const name of ['Aircraft', 'Ships']) {
+        const toggle = page.getByRole('button', { name: new RegExp(`^(Show|Hide) ${name} layer$`) });
         await toggle.click();
         await toggle.click();
     }
@@ -112,6 +112,7 @@ try {
     await page.emulateMedia({ media: 'screen' });
     await page.keyboard.press('Escape');
     const obstruction = await page.addStyleTag({ content: '.map-wrapper {height: 120px !important}' });
+    await page.waitForFunction(() => document.querySelector('.maplibregl-canvas').getBoundingClientRect().height <= 121);
     const obstructed = await metrics();
     assert.ok(obstructed.share < .6);
     assert.throws(() => check(obstructed), /share/);

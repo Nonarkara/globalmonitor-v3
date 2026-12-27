@@ -162,10 +162,10 @@
     "type": "Vessel Tracking",
     "url": "https://aisstream.io",
     "reliability": 8,
-    "updateFrequency": "Real-time AIS (WebSocket)",
-    "cacheTTL": "30 minutes (in-memory prune)",
-    "methodology": "Global AIS position reports and ship static data via WebSocket subscription. Worldwide bounding box with chokepoint supplements.",
-    "coverage": "Global — all commercial vessels in subscribed areas",
+    "updateFrequency": "Snapshot captured when the World Console is deployed; age shown on the map",
+    "cacheTTL": "15 minutes; not drawn once 24 hours old",
+    "methodology": "Position reports collected over a 30 second WebSocket subscription and published as a dated file by global.nonarkara.org. Positions are not moved forward.",
+    "coverage": "Only where aisstream receivers heard ships during the capture; often not the Middle East or Southeast Asia",
     "apiEndpoint": "/api/vessels"
   },
   {

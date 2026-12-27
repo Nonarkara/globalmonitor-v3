@@ -8,6 +8,7 @@
 
 import { ASEAN_NEWS_QUERIES, THAI_NEWS_QUERIES } from '../data/regions.js';
 import { fetchBackendJson } from './backendClient.js';
+import { isStaleReading } from './readingStatus.js';
 
 /** Try the backend Supabase-backed endpoint first. Returns null on failure
  *  so callers can fall back to the direct Google News + CORS proxy chain. */
@@ -15,10 +16,10 @@ const tryBackend = async (region, code) => {
     try {
         const data = await fetchBackendJson('/api/regional-news', { region, code });
         if (Array.isArray(data?.items) && data.items.length > 0) {
-            return data.items.map((it) => ({
-                ...it,
-                pubDate: it.pubDate ? new Date(it.pubDate) : new Date()
-            }));
+            return {
+                stale: isStaleReading(data.__meta),
+                items: data.items.map((it) => ({ ...it, pubDate: it.pubDate ? new Date(it.pubDate) : null }))
+            };
         }
     } catch {
         // backend unreachable — caller will try the proxy chain
@@ -43,7 +44,7 @@ const parseRssXml = (xml, max = 6) => {
                 title,
                 link,
                 source,
-                pubDate: pubDateStr ? new Date(pubDateStr) : new Date()
+                pubDate: pubDateStr ? new Date(pubDateStr) : null
             });
         }
     });
@@ -87,7 +88,7 @@ export const fetchAseanCountryNews = async (countryCode) => {
     // already de-duped and persisted. Only fall through to direct CORS proxies
     // when the backend is unreachable (e.g. local dev without server running).
     const fromBackend = await tryBackend('indopacific', countryCode);
-    if (fromBackend) return { code: countryCode, items: fromBackend };
+    if (fromBackend) return { code: countryCode, ...fromBackend };
 
     const [tech, urgent] = await Promise.all([
         fetchViaProxyChain(queries.tech),
@@ -116,7 +117,7 @@ export const fetchThaiRegionNews = async (regionCode) => {
     if (!queries) return { code: regionCode, items: [] };
 
     const fromBackend = await tryBackend('thailand', regionCode);
-    if (fromBackend) return { code: regionCode, items: fromBackend };
+    if (fromBackend) return { code: regionCode, ...fromBackend };
 
     const [tech, urgent] = await Promise.all([
         fetchViaProxyChain(queries.tech),

@@ -15,8 +15,9 @@ const attachMeta = (payload, meta) => {
 };
 
 // Live traffic (ADS-B / AIS) fans out to rate-limited upstreams on a cold
-// edge cache and can take ~20s the first time; everything else stays at 15s.
-const SLOW_PATHS = new Set(['/api/flights', '/api/vessels']);
+// edge cache and can take ~20s the first time, and GDELT often answers only
+// after 12 s; everything else stays at 15s.
+const SLOW_PATHS = new Set(['/api/flights', '/api/vessels', '/api/sentiment']);
 
 export const fetchBackendJson = async (path, params = {}) => {
     const response = await axios.get(`${API_BASE_URL}${path}`, {

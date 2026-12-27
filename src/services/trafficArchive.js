@@ -1,5 +1,7 @@
 const DAY = 24 * 60 * 60 * 1000;
 
+const age = (ms) => (ms < 3_600_000 ? `${Math.max(0, Math.floor(ms / 60_000))} min` : `${Math.floor(ms / 3_600_000)} h`);
+
 export function trafficArchive(kind, meta, now) {
     // A feed can answer today with ships last heard months ago: judge the ships, not the fetch.
     const heard = kind === 'vessel' && meta?.newestObservedAt ? Date.parse(meta.newestObservedAt) : NaN;
@@ -18,5 +20,5 @@ export function trafficArchive(kind, meta, now) {
     const date = new Date(time).toISOString().slice(0, 10);
     return now - time >= DAY
         ? { hidden: true, label: `Archived snapshot · ${date} · not shown` }
-        : { hidden: false, label: `Snapshot · ${date}` };
+        : { hidden: false, label: `Snapshot · ${date} ${new Date(time).toISOString().slice(11, 16)} UTC · ${age(now - time)} old` };
 }

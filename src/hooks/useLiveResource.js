@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isOfflineReplay, readingTime, resolveSource, resolveStatus } from '../services/readingStatus.js';
 
 const readCachedState = (cacheKey) => {
     if (!cacheKey || typeof window === 'undefined') {
@@ -60,19 +61,6 @@ const getEffectiveInterval = (baseMs) => {
         return baseMs * 3;
     }
     return baseMs;
-};
-
-/** The backend marks demo / sample / curated / fallback payloads with
- *  X-Tech-Status: sample (see functions/_lib/cache.mjs). When a fetcher does
- *  not go through fetchBackendJson we still read the payload's own source
- *  field, so no consumer can accidentally present fallback data as live. */
-const NON_LIVE_SOURCE = /sample|fallback|curated|mock|demo|unconfigured|no_[a-z_]*key/i;
-const resolveSource = (result, responseMeta) =>
-    responseMeta?.source || result?.meta?.source || result?.source || null;
-const resolveStatus = (result, responseMeta) => {
-    if (responseMeta?.status) return responseMeta.status;
-    const source = resolveSource(result, responseMeta);
-    return source && NON_LIVE_SOURCE.test(String(source)) ? 'sample' : 'live';
 };
 
 export const useLiveResource = (fetcher, {
@@ -145,14 +133,15 @@ export const useLiveResource = (fetcher, {
                 const stampedAt = new Date().toISOString();
                 const nextSource = resolveSource(result, responseMeta);
                 const nextStatus = resolveStatus(result, responseMeta);
+                const updatedAt = readingTime(responseMeta, stampedAt);
                 setData(result);
-                setLastUpdated(responseMeta?.updatedAt || stampedAt);
-                setIsStale(nextStatus === 'stale');
+                setLastUpdated(updatedAt);
+                setIsStale(isOfflineReplay(responseMeta) || nextStatus === 'stale');
                 setSource(nextSource);
                 setStatus(nextStatus);
                 setError(null);
                 setRetryCount(0);
-                writeCachedState(cacheKey, result, responseMeta?.updatedAt || stampedAt, nextSource, nextStatus);
+                writeCachedState(cacheKey, result, updatedAt, nextSource, nextStatus);
 
                 // Success — break out of retry loop
                 setIsLoading(false);

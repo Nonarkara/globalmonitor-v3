@@ -313,12 +313,26 @@ export async function handleApiRequest(request, env, next) {
                 if (!(error instanceof GdeltUnavailable)) throw error;
                 return { unavailable: error };
             });
+            // Workers forget their memory between isolates; the edge cache keeps the
+            // last real series, served with its own date when GDELT will not answer.
+            const edge = globalThis.caches?.default;
+            const keptKey = `https://cache.globalmonitor.internal/sentiment/${encodeURIComponent(theater)}`;
             if (result.unavailable) {
+                const kept = await edge?.match(keptKey);
+                if (kept) {
+                    const payload = await kept.json();
+                    return jsonResponse(payload, 200, { status: 'stale', source: 'gdelt', updatedAt: payload.fetchedAt, cache: 'edge-stale' });
+                }
                 const { reason, retryAfter } = result.unavailable;
                 return jsonResponse({ error: 'GDELT temporarily unavailable', reason, retry_after: retryAfter }, 503,
                     { status: 'unavailable', source: 'gdelt', retryAfter });
             }
-            if (result.meta.cache !== 'hit') upsertSentimentReadings(result.payload).catch(() => {});
+            if (result.meta.status === 'live' && result.meta.cache !== 'hit') {
+                await edge?.put(keptKey, new Response(JSON.stringify(result.payload), {
+                    headers: { 'content-type': 'application/json', 'cache-control': 'max-age=86400' },
+                })).catch(() => {});
+                upsertSentimentReadings(result.payload).catch(() => {});
+            }
             return jsonResponse(result.payload, 200, result.meta);
         }
 
@@ -366,7 +380,8 @@ export async function handleApiRequest(request, env, next) {
 
             const payload = await fetchVesselsPayload(theater);
             const { connected, aisError } = payload.meta;
-            recordHealth(cacheKey, connected, connected ? null : (aisError || 'no ship heard in the last 24 h'));
+            recordHealth(cacheKey, connected, connected ? null : (aisError
+                || (payload.meta.staticSnapshot ? `AIS snapshot from ${payload.meta.staticSnapshotAt}, not a live feed` : 'no ship heard in the last 24 h')));
 
             if (payload.features.length === 0 && cached?.payload.features.length > 0) {
                 // Upstream blipped: hold the last good answer rather than empty the map.

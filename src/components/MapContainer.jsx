@@ -769,20 +769,21 @@ const MapContainer = ({
 
     // Imperative animators write straight into the MapLibre sources — React never
     // re-renders on the animation path (the old setState tween froze the page).
-    useTrafficAnimator(mapRef, 'flights-data', flightsData, { idKey: 'hex', durationMs: 30_000, frameMs: 900, enabled: flightsLayerActive });
-    useTrafficAnimator(mapRef, 'vessels-data', vesselsData, { idKey: 'mmsi', durationMs: 30_000, frameMs: 1300, enabled: vesselsLayerActive });
+    // A snapshot stays where it was heard: no dead reckoning, no look-ahead.
+    const flightsFrozen = Boolean(flightArchive);
+    const vesselsFrozen = Boolean(vesselArchive);
+    useTrafficAnimator(mapRef, 'flights-data', flightsData, { idKey: 'hex', durationMs: 30_000, frameMs: 900, enabled: flightsLayerActive, deadReckon: !flightsFrozen });
+    useTrafficAnimator(mapRef, 'vessels-data', vesselsData, { idKey: 'mmsi', durationMs: 30_000, frameMs: 1300, enabled: vesselsLayerActive, deadReckon: !vesselsFrozen });
     // Heading look-ahead trails update on the 30s poll, not per animation frame.
-    const flightPaths = useMemo(() => buildFlightPaths(flightsData), [flightsData]);
-    const vesselPaths = useMemo(() => buildVesselPaths(vesselsData), [vesselsData]);
+    const flightPaths = useMemo(() => (flightsFrozen ? null : buildFlightPaths(flightsData)), [flightsData, flightsFrozen]);
+    const vesselPaths = useMemo(() => (vesselsFrozen ? null : buildVesselPaths(vesselsData)), [vesselsData, vesselsFrozen]);
     const flightCount = flightsData?.features?.length ?? 0;
     const vesselCount = vesselsData?.features?.length ?? 0;
     const flightSourceLabel = flightsResource.isStale || flightsData?.__meta?.status === 'stale'
         ? 'ADS-B stale'
         : 'ADS-B';
     const vesselsNeedKey = vesselsData?.meta?.requiresKey;
-    const vesselSourceLabel = vesselsData?.meta?.staticSnapshot
-        ? 'AIS snapshot'
-        : (vesselsData?.meta?.source?.replace('ais-snapshot', 'AIS snapshot')?.replace('aisstream.io', 'AIS')?.replace('vesselfinder-fleet', 'fleet') || 'AIS');
+    const vesselSourceLabel = vesselsData?.meta?.source?.replace('aisstream.io', 'AIS')?.replace('vesselfinder-fleet', 'fleet') || 'AIS';
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
     // their own. Same format as the traffic rows: count · source · age.
     // A clock that ticks in an effect, so age labels are pure during render.
@@ -814,8 +815,16 @@ const MapContainer = ({
         ? acledCount + (acledRaw?.truncated ? '+' : '') + ' events · ACLED · since ' + (acledRaw?.since || '—')
         : acledCount > 0 ? acledCount + ' events · DEMO — not ACLED'
             : acledResource.isLoading ? 'Loading events…' : 'Events: no data';
-    const legendVisible = flightsLayerActive || vesselsLayerActive
+    // Imagery credits: chips over the map on a wide screen, lines under Sources on a phone.
+    const activeEoLayers = EO_TILE_LAYERS.filter(l => activeLayers.includes(l.id));
+    // A toggle that draws nothing must say so.
+    if (jaxaAerosolLayerActive && jaxaAerosolFailed) {
+        activeEoLayers.push({ id: 'jaxa-aerosol', icon: '', name: 'JAXA Aerosol', attribution: 'unavailable: no data from JAXA', failed: true });
+    }
+    const hasDataRows = flightsLayerActive || vesselsLayerActive
         || activeLayers.includes('firms') || activeLayers.includes('conflicts') || activeLayers.includes('outages');
+    // With imagery only, the disclosure exists for the phone; a wide screen has the chips.
+    const legendVisible = hasDataRows || activeEoLayers.length > 0;
 
     useEffect(() => {
         setFlightCount(flightCount);
@@ -1823,7 +1832,7 @@ const MapContainer = ({
             <div className="map-vignette" aria-hidden="true" />
             <div className="map-grid-overlay" aria-hidden="true" />
 
-            <div className="map-coord-readout" aria-live="polite">
+            <div className={`map-coord-readout${cursorCoords ? ' has-coords' : ''}`} aria-live="polite">
                 <span className="map-coord-readout__label">Cursor position</span>
                 {cursorCoords
                     ? `${formatCoord(cursorCoords.lat, 'lat')}  ${formatCoord(cursorCoords.lng, 'lng')}`
@@ -1859,7 +1868,7 @@ const MapContainer = ({
             )}
 
             <details
-                className="map-legend map-legend--traffic"
+                className={`map-legend map-legend--traffic${hasDataRows ? '' : ' map-legend--eo-only'}`}
                 open={compactInstruments ? undefined : true}
                 style={{
                     top: 12,
@@ -1874,6 +1883,11 @@ const MapContainer = ({
             >
                 {/* "SOURCES", not "LIVE TRAFFIC" — an item below may read "3d old". */}
                 <summary className="map-legend-title">Sources</summary>
+                {activeEoLayers.filter(l => !l.failed).map(layer => (
+                    <div key={layer.id} className="map-legend-item map-legend-eo">
+                        <span>{layer.name} · {layer.attribution}</span>
+                    </div>
+                ))}
                 <div
                     className="map-legend-item"
                     style={{ visibility: flightsLayerActive ? 'visible' : 'hidden' }}
@@ -1896,7 +1910,9 @@ const MapContainer = ({
                     <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: '14ch', display: 'inline-block' }}>
                         {vesselCount > 0
                             ? `${vesselCount.toLocaleString()} vessels · ${vesselArchive?.label || vesselSourceLabel}${vesselsData?.ageSummary ? ` · ${vesselsData.ageSummary.fresh.toLocaleString()} heard < ${vesselsData.ageSummary.staleHours} h` : ''}`
-                            : vesselArchive?.label || (vesselsNeedKey ? 'AIS key required' : vesselsResource.isLoading ? 'Loading AIS…' : 'AIS feed unavailable')}
+                            : vesselArchive?.hidden ? vesselArchive.label
+                                : vesselArchive ? `No ships in this theater · AIS ${vesselArchive.label.replace('Snapshot', 'snapshot')}`
+                                    : vesselsNeedKey ? 'AIS key required' : vesselsResource.isLoading ? 'Loading AIS…' : 'AIS feed unavailable'}
                     </span>
                 </div>
                 <div
@@ -1969,11 +1985,6 @@ const MapContainer = ({
 
             {/* Active EO Layer Labels */}
             {(() => {
-                const activeEoLayers = EO_TILE_LAYERS.filter(l => activeLayers.includes(l.id));
-                // A toggle that draws nothing must say so.
-                if (jaxaAerosolLayerActive && jaxaAerosolFailed) {
-                    activeEoLayers.push({ id: 'jaxa-aerosol', icon: '', name: 'JAXA Aerosol', attribution: 'unavailable: no data from JAXA' });
-                }
                 if (activeEoLayers.length === 0) return null;
                 return (
                     <div className="map-eo-labels" style={{
@@ -1987,7 +1998,7 @@ const MapContainer = ({
                         pointerEvents: 'none'
                     }}>
                         {activeEoLayers.map(layer => (
-                            <div key={layer.id} style={{
+                            <div key={layer.id} className={layer.failed ? 'is-note' : undefined} style={{
                                 background: 'var(--panel)',
                                 padding: '4px 10px',
                                 border: '1px solid var(--line-2)',

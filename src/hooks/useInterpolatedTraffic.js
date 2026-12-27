@@ -95,6 +95,7 @@ export const useTrafficAnimator = (mapRef, sourceId, geojson, {
     durationMs = 30000,
     frameMs = 1000,
     enabled = true,
+    deadReckon = true,
 } = {}) => {
     const displayRef = useRef(null);        // mutable FC currently on the map
     const frameRef = useRef(null);
@@ -167,7 +168,7 @@ export const useTrafficAnimator = (mapRef, sourceId, geojson, {
                     coords[1] = lerp(old.lat, tLat, t);
                     df.properties.heading = lerpAngle(old.heading, tHeading, t);
                     df.properties.course = lerpAngle(old.course, tCourse, t);
-                } else if (overdueMs > 0) {
+                } else if (overdueMs > 0 && deadReckon) {
                     // Stage 2: dead-reckon forward from the target so a late poll
                     // doesn't freeze traffic. Recompute from target each frame —
                     // no accumulation drift; distance capped so a long feed stall
@@ -196,7 +197,7 @@ export const useTrafficAnimator = (mapRef, sourceId, geojson, {
         return () => {
             if (frameRef.current) cancelAnimationFrame(frameRef.current);
         };
-    }, [mapRef, sourceId, geojson, idKey, durationMs, frameMs, enabled]);
+    }, [mapRef, sourceId, geojson, idKey, durationMs, frameMs, enabled, deadReckon]);
 };
 
 // Stable empty collection for <Source data={...}> — the React prop never changes,

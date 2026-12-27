@@ -1,4 +1,5 @@
 import { fetchBackendJson } from './backendClient.js';
+import { isOfflineReplay } from './readingStatus.js';
 
 // v2: key bump orphans payloads cached by older builds — a malformed feature
 // restored from here would crash the map render on every retry.
@@ -51,7 +52,8 @@ const readLastGoodFlights = (theater) => {
 };
 
 const writeLastGoodFlights = (theater, payload) => {
-    if (typeof window === 'undefined' || !hasFlightFeatures(payload)) return;
+    // An offline replay must not be re-saved under a new time.
+    if (typeof window === 'undefined' || !hasFlightFeatures(payload) || isOfflineReplay(payload.__meta)) return;
 
     try {
         const updatedAt = payload.__meta?.updatedAt || new Date().toISOString();
