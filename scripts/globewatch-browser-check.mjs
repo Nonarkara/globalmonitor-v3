@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 const url = process.argv[2];
 if (!url) throw new Error('Pass the deployed URL to test:browser');
 await fs.mkdir('.qa/globewatch', { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ headless: true });
 const errors = [];
 const results = [];
 try {

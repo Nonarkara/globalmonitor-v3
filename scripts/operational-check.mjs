@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 
 const url = process.argv[2];
 if (!url || !/^https:\/\//.test(url)) throw new Error('Pass the deployed HTTPS URL');
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ headless: true });
 const results = [];
 await fs.mkdir('non-slop-shots', { recursive: true });
 try {
