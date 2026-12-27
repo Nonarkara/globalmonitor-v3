@@ -1,0 +1,53 @@
+# Moving this codebase to the Studio
+
+Written 2026-12-27. Everything committed or uncommitted on the laptop is on GitHub.
+
+## Clone (run inside an empty `conflict-tracker` folder)
+
+```sh
+git clone https://github.com/Nonarkara/globalmonitor-v3.git v3-classic
+git clone https://github.com/Nonarkara/globalmonitor.git v3-global
+git -C v3-global worktree add ../v3-middleeast middleeast
+git clone https://github.com/nonarkara/mem-by-non.git v2-standalone
+git clone https://github.com/nonarkara/middleeast-monitor.git v1-basic
+```
+
+| Folder | Live site | Cloudflare Pages project | Deploy |
+|---|---|---|---|
+| `v3-classic` (flagship, `main`) | globalmonitor.nonarkara.org | `globalmonitor` | by hand: `npm run deploy:pages` |
+| `v3-global` (`main`) | asia.nonarkara.org | `asiawatch` | push to `main` |
+| `v3-middleeast` (`middleeast`) | global.nonarkara.org | `globalmonitor-me` | push to `middleeast` |
+| `v2-standalone` (`main`) | mem.nonarkara.org | `mem-by-non` | `wrangler pages deploy . --project-name mem-by-non --branch=main` |
+| `v1-basic` (`main`) | conflict.nonarkara.org | `middleeast-monitor` | `wrangler pages deploy . --project-name middleeast-monitor --branch=main` |
+
+## Set up once
+
+- Node 26 and npm 11 were used on the laptop. In each app: `npm ci`, then `npx playwright install chromium`.
+- `gh auth login` and `wrangler login`.
+- Copy `v3-global/.env.local` from the laptop by hand (AirDrop). It is ignored by git and must stay out of these public repos.
+- Cloudflare Pages secrets live in Cloudflare and need no move.
+- Git hooks do not travel with a clone.
+
+## Branches holding unreviewed work (nothing here is merged)
+
+| Branch | Repo | What it is |
+|---|---|---|
+| `studio/wip-v3-classic` | globalmonitor-v3 | uncommitted edits from the flagship checkout |
+| `studio/wip-v3-middleeast` | globalmonitor | uncommitted edits from the World Console checkout |
+| `studio/wip-v3-global-audit-docs` | globalmonitor | seven audit notes that were never committed |
+| `studio/stash-2026-10-10-identity-audit` | globalmonitor | the October stash, with its untracked files |
+| `studio/wip-mem` | mem-by-non | uncommitted `app.js` refactor and check scripts |
+| `studio/wip-war-monitor` | middleeast-monitor | local editor and host settings |
+| `studio/war-monitor-off-fly` | middleeast-monitor | tested fix for the dead news proxy, **not yet on `main`** |
+
+The `classic` branch in `globalmonitor` is retired: its five stranded commits are now on the
+flagship's `main`. Do not deploy from it.
+
+## Open items
+
+- War Monitor: publish `studio/war-monitor-off-fly` (merge to `main`, then deploy). Its news still calls the suspended Fly host.
+- Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret.
+- The flagship's `main` is pushed but not deployed.
+- JAXA aerosol: JAXA currently redirects to a service-status page. The map says "unavailable".
+- Held for review: eslint 10, vite 8, lucide-react 1, `@vitejs/plugin-react` 6, `eslint-plugin-react-hooks` 7.1.
+- Open pull requests: flagship #9 (offline readings; review findings open), #5 and MEM #3 (logo), #8 and #12 (deploy workflow, overtaken by later changes on `main`), #14 (already in `main`), #3 (Node version); Asia #35 (Actions versions; fails a release-gate test), #37 and #39 (dependencies, overtaken), #5.
