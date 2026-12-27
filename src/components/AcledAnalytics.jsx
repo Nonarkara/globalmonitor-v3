@@ -3,8 +3,7 @@ import { Crosshair, Skull, Zap, Users, ChevronDown, ChevronUp, BarChart3 } from 
 import { useLiveResource } from '../hooks/useLiveResource';
 import DataStatus from './DataStatus';
 import { WAR_START } from '../data/warConstants';
-
-const API_BASE = import.meta.env.DEV ? 'http://localhost:8802' : '';
+import { fetchAcledEvents } from '../services/acled.js';
 
 const KPI = ({ icon, label, value, color, sub }) => (
     <div style={{
@@ -57,7 +56,7 @@ const AcledAnalytics = ({ viewMode = 'middleeast' }) => {
     const showTrend = true;
 
     const fetcher = useCallback(() =>
-        fetch(`${API_BASE}/api/acled?theater=${encodeURIComponent(viewMode)}`).then(r => r.json()), [viewMode]);
+        fetchAcledEvents(viewMode), [viewMode]);
 
     const { data, isLoading, isRefreshing, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: `acled-analytics:${viewMode}`,
@@ -147,7 +146,7 @@ const AcledAnalytics = ({ viewMode = 'middleeast' }) => {
                     </span>
                 </div>
                 <span style={{ fontSize: '0.45rem', color: isDemo ? 'var(--red)' : 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
-                    {isDemo ? 'DEMO — NOT ACLED' : 'ACLED · LIVE'} · {viewMode.toUpperCase()}
+                    {isDemo ? 'DEMO — NOT ACLED' : isStale ? 'ACLED · STALE' : data ? 'ACLED' : 'ACLED · NO READING'} · {viewMode.toUpperCase()}
                 </span>
             </div>
 

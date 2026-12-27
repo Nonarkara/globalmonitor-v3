@@ -3,7 +3,7 @@ import { TrendingUp, Droplets } from 'lucide-react';
 import { useLiveResource } from '../hooks/useLiveResource';
 import DataStatus from './DataStatus';
 
-const API_BASE = import.meta.env.DEV ? 'http://localhost:8802' : '';
+import { fetchBackendJson } from '../services/backendClient.js';
 
 const WAR_EVENTS = [
     { date: '2026-02-28', label: 'War starts', color: 'var(--red)' },
@@ -14,9 +14,9 @@ const WAR_EVENTS = [
 
 const OilPriceChart = () => {
     const fetcher = useCallback(() =>
-        fetch(`${API_BASE}/api/oil-prices`).then(r => r.json()), []);
+        fetchBackendJson('/api/oil-prices'), []);
 
-    const { data, isLoading, error, retryCount, refresh } = useLiveResource(fetcher, {
+    const { data, isLoading, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: 'oil-prices',
         intervalMs: 30 * 60 * 1000,
         isUsable: (d) => d?.brent?.length > 0
@@ -68,7 +68,7 @@ const OilPriceChart = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Droplets size={12} style={{ color: 'var(--red)' }} />
                     <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>
-                        Brent Crude
+                        Brent Crude{isStale ? ' · stale' : ''}
                     </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
