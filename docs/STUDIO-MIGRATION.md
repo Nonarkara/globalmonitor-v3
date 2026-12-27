@@ -46,7 +46,7 @@ flagship's `main`. Do not deploy from it.
 
 ## Open items
 
-- War Monitor: the fix is on `main` but **not deployed**. The live site still calls the suspended Fly host until it is.
+- War Monitor: the news fix is deployed and working. Its aircraft layer (OpenSky) still returns an error, and `.wrangler/cache/` is committed in that public repo (it holds the Cloudflare account email).
 - Flagship deploys fail in CI: the repo has no `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` secret.
 - The flagship's `main` is pushed but not deployed.
 - JAXA aerosol: JAXA currently redirects to a service-status page. The map says "unavailable".
