@@ -547,6 +547,7 @@ const MapContainer = ({
     const [mapReady, setMapReady] = useState(false);
     const [rainviewerTiles, setRainviewerTiles] = useState(null);
     const [jaxaAerosolTiles, setJaxaAerosolTiles] = useState(null);
+    const [jaxaAerosolFailed, setJaxaAerosolFailed] = useState(false);
     const [hoverInfo, setHoverInfo] = useState(null);
     const [cursorCoords, setCursorCoords] = useState(null);
 
@@ -579,9 +580,11 @@ const MapContainer = ({
         let cancelled = false;
         fetchJaxaAerosolTiles()
             .then((payload) => {
-                if (!cancelled && payload?.tiles?.length) setJaxaAerosolTiles(payload);
+                if (cancelled) return;
+                if (payload?.tiles?.length) setJaxaAerosolTiles(payload);
+                setJaxaAerosolFailed(!payload?.tiles?.length);
             })
-            .catch(() => { /* aerosol overlay optional */ });
+            .catch(() => { if (!cancelled) setJaxaAerosolFailed(true); });
         return () => { cancelled = true; };
     }, [jaxaAerosolLayerActive]);
 
@@ -1967,6 +1970,10 @@ const MapContainer = ({
             {/* Active EO Layer Labels */}
             {(() => {
                 const activeEoLayers = EO_TILE_LAYERS.filter(l => activeLayers.includes(l.id));
+                // A toggle that draws nothing must say so.
+                if (jaxaAerosolLayerActive && jaxaAerosolFailed) {
+                    activeEoLayers.push({ id: 'jaxa-aerosol', icon: '', name: 'JAXA Aerosol', attribution: 'unavailable: no data from JAXA' });
+                }
                 if (activeEoLayers.length === 0) return null;
                 return (
                     <div className="map-eo-labels" style={{
