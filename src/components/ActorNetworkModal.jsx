@@ -236,7 +236,7 @@ const ActorNetworkModal = ({ isOpen, onClose }) => {
                         lineHeight: 1.55, marginBottom: '16px'
                     }}>
                         {networkData.nodes.length} actors · {networkData.edges.length} relationships.
-                        The interactive graph is available on tablet and desktop — open globalmonitor.fly.dev on a wider screen to explore.
+                        The interactive graph is available on tablet and desktop — open globalmonitor.nonarkara.org on a wider screen to explore.
                     </div>
                     <button onClick={onClose} style={{
                         background: '#f2f0ea',
